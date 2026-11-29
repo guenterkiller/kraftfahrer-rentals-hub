@@ -2,7 +2,7 @@ import { REGISTRATION_CONTRACT_NOTICE } from "@/lib/driverMediationContract";
 import { AVAILABILITY_OPTIONS, availabilityError, registrationToday, serializeAvailability, registrationDeclarationErrors } from '@/lib/driverRegistration';
 import { useState, useEffect } from "react";
 import { sanitizeEmail, isValidEmail } from "@/lib/emailSanitize";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,10 +12,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/integrations/supabase/client";
 import Navigation from "@/components/Navigation";
-import { ArrowLeft, Upload, FileText } from "lucide-react";
+import { ArrowLeft, Upload, FileText, X, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSEO } from "@/hooks/useSEO";
-import { validateFiles, uploadViaEdge } from "@/utils/fileValidation";
+import {
+  validateFiles,
+  prepareUploadFiles,
+  formatFileSize,
+  DRIVER_UPLOAD_ACCEPT,
+  FALLBACK_EMAIL,
+  type PreparedUploadItem,
+  type RejectedUploadItem,
+} from "@/utils/fileValidation";
 import { TERMS_VERSION_DRIVER } from "@/config/termsVersion";
 import beispielFuehrerschein from "@/assets/beispiel-fuehrerschein.png";
 import beispielFahrerkarte from "@/assets/beispiel-fahrerkarte.png";
@@ -84,21 +92,31 @@ const FahrerRegistrierung = () => {
     firmensitz_land: "",
   });
 
-  // File upload states
-  const [selectedFiles, setSelectedFiles] = useState<{
-    fuehrerschein: FileList | null,
-    fahrerkarte: FileList | null,
-    gewerbeanmeldung: FileList | null,
-    zertifikate: FileList | null
-  }>({
-    fuehrerschein: null,
-    fahrerkarte: null,
-    gewerbeanmeldung: null,
-    zertifikate: null
+  type DocumentField = 'fuehrerschein' | 'fahrerkarte' | 'gewerbeanmeldung' | 'zertifikate';
+
+  // File upload states (processed File[] survives input reset and supports mobile conversion)
+  const [selectedFiles, setSelectedFiles] = useState<Record<DocumentField, PreparedUploadItem[]>>({
+    fuehrerschein: [],
+    fahrerkarte: [],
+    gewerbeanmeldung: [],
+    zertifikate: []
   });
 
-  // File validation errors
-  const [fileErrors, setFileErrors] = useState<string[]>([]);
+  // Per-field permanent inline upload errors & processing indicator
+  const [fieldFileErrors, setFieldFileErrors] = useState<Record<DocumentField, RejectedUploadItem[]>>({
+    fuehrerschein: [],
+    fahrerkarte: [],
+    gewerbeanmeldung: [],
+    zertifikate: []
+  });
+  const [processingFields, setProcessingFields] = useState<Record<DocumentField, boolean>>({
+    fuehrerschein: false,
+    fahrerkarte: false,
+    gewerbeanmeldung: false,
+    zertifikate: false
+  });
+  const [generalFileErrors, setGeneralFileErrors] = useState<string[]>([]);
+  const isProcessingFiles = Object.values(processingFields).some(Boolean);
 
   const fuehrerscheinklassen = ["B", "C1", "C", "CE", "D1", "D", "DE"];
   const spezialisierungen = [
@@ -269,47 +287,51 @@ const FahrerRegistrierung = () => {
     }
   };
 
-  // File validation function
-  const validateFilesAndShow = (files: FileList) => {
-    const validationResults = validateFiles(Array.from(files));
-    setFileErrors(validationResults);
-    
-    // Check if there are any actual errors (not just "OK" messages)
-    const hasErrors = validationResults.some(msg => !msg.includes('✓ OK'));
-    
-    return { ok: !hasErrors, errors: validationResults };
+  const handleFileChange = async (
+    field: DocumentField,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const pickedFiles = e.target.files ? Array.from(e.target.files) : [];
+    // Reset input value so selecting the same photo/filename again always fires onChange
+    e.target.value = '';
+    if (pickedFiles.length === 0) return;
+
+    setProcessingFields(prev => ({ ...prev, [field]: true }));
+    setGeneralFileErrors([]);
+    try {
+      const { accepted, rejected } = await prepareUploadFiles(pickedFiles);
+
+      if (accepted.length > 0) {
+        setSelectedFiles(prev => {
+          const existing = prev[field];
+          const merged = [...existing];
+          for (const item of accepted) {
+            const isDuplicate = merged.some(
+              m =>
+                m.file.name === item.file.name &&
+                m.file.size === item.file.size &&
+                m.file.lastModified === item.file.lastModified
+            );
+            if (!isDuplicate) merged.push(item);
+          }
+          return { ...prev, [field]: merged };
+        });
+      }
+
+      setFieldFileErrors(prev => ({
+        ...prev,
+        [field]: rejected,
+      }));
+    } finally {
+      setProcessingFields(prev => ({ ...prev, [field]: false }));
+    }
   };
 
-  const handleFileChange = (field: 'fuehrerschein' | 'fahrerkarte' | 'gewerbeanmeldung' | 'zertifikate', files: FileList | null) => {
-    if (!files || files.length === 0) {
-      setFileErrors([]);
-      setSelectedFiles(prev => ({ ...prev, [field]: null }));
-      return;
-    }
-    
-    // Validate files and update state
-    const { ok, errors } = validateFilesAndShow(files);
-
-    if (!ok) {
-      // Abgelehnte Dateien werden NICHT übernommen – sichtbare Rückmeldung
-      setSelectedFiles(prev => ({ ...prev, [field]: null }));
-      toast({
-        title: "Datei nicht akzeptiert",
-        description: errors.join(' '),
-        variant: "destructive"
-      });
-      return;
-    }
-
+  const handleRemoveFile = (field: DocumentField, index: number) => {
     setSelectedFiles(prev => ({
       ...prev,
-      [field]: files
+      [field]: prev[field].filter((_, i) => i !== index),
     }));
-
-    toast({
-      title: "Datei(en) ausgewählt",
-      description: `${files.length} Datei(en) übernommen.`,
-    });
   };
 
 
@@ -344,6 +366,14 @@ const FahrerRegistrierung = () => {
     e.preventDefault();
     
     // Client-side validation before submit
+    if (isProcessingFiles) {
+      toast({
+        title: "Dateien werden noch geprüft",
+        description: "Bitte warten Sie einen kurzen Moment, bis die Dateiprüfung abgeschlossen ist.",
+      });
+      return;
+    }
+
     if (!validateForm()) {
       toast({
         title: "Eingabefehler",
@@ -354,25 +384,34 @@ const FahrerRegistrierung = () => {
     }
 
     // Validate all selected files before proceeding
-    const allFiles: File[] = [];
-    if (selectedFiles.fuehrerschein) allFiles.push(...Array.from(selectedFiles.fuehrerschein));
-    if (selectedFiles.fahrerkarte) allFiles.push(...Array.from(selectedFiles.fahrerkarte));
-    if (selectedFiles.gewerbeanmeldung) allFiles.push(...Array.from(selectedFiles.gewerbeanmeldung));
-    if (selectedFiles.zertifikate) allFiles.push(...Array.from(selectedFiles.zertifikate));
-
-    if (allFiles.length > 0) {
-      const fileValidation = validateFiles(allFiles);
-      const hasFileErrors = fileValidation.some(msg => !msg.includes('✓ OK'));
-      
-      if (hasFileErrors) {
-        setFileErrors(fileValidation);
-        toast({
-          title: "Datei-Validierungsfehler",
-          description: fileValidation.join(' '),
-          variant: "destructive",
-        });
-        return;
+    const docFields: DocumentField[] = ['fuehrerschein', 'fahrerkarte', 'gewerbeanmeldung', 'zertifikate'];
+    const submitFieldErrors: Record<DocumentField, RejectedUploadItem[]> = {
+      fuehrerschein: [],
+      fahrerkarte: [],
+      gewerbeanmeldung: [],
+      zertifikate: [],
+    };
+    let hasInvalidSelectedFile = false;
+    for (const field of docFields) {
+      const filesForField = selectedFiles[field].map(item => item.file);
+      const errors = validateFiles(filesForField);
+      if (errors.length > 0) {
+        hasInvalidSelectedFile = true;
+        submitFieldErrors[field] = errors.map(reason => ({
+          filename: '',
+          reason,
+          hint: `Erlaubt sind JPG/JPEG, PNG und PDF bis maximal 5 MB. Alternativ können Sie das Dokument per E-Mail an ${FALLBACK_EMAIL} nachreichen.`,
+        }));
       }
+    }
+    if (hasInvalidSelectedFile) {
+      setFieldFileErrors(prev => ({
+        fuehrerschein: submitFieldErrors.fuehrerschein.length > 0 ? submitFieldErrors.fuehrerschein : prev.fuehrerschein,
+        fahrerkarte: submitFieldErrors.fahrerkarte.length > 0 ? submitFieldErrors.fahrerkarte : prev.fahrerkarte,
+        gewerbeanmeldung: submitFieldErrors.gewerbeanmeldung.length > 0 ? submitFieldErrors.gewerbeanmeldung : prev.gewerbeanmeldung,
+        zertifikate: submitFieldErrors.zertifikate.length > 0 ? submitFieldErrors.zertifikate : prev.zertifikate,
+      }));
+      return;
     }
 
     setIsLoading(true);
@@ -410,27 +449,9 @@ const FahrerRegistrierung = () => {
       formDataToSend.append("terms_version", TERMS_VERSION_DRIVER);
 
       // Add file uploads
-      if (selectedFiles.fuehrerschein) {
-        Array.from(selectedFiles.fuehrerschein).forEach(file => {
-          formDataToSend.append("fuehrerschein", file);
-        });
-      }
-
-      if (selectedFiles.fahrerkarte) {
-        Array.from(selectedFiles.fahrerkarte).forEach(file => {
-          formDataToSend.append("fahrerkarte", file);
-        });
-      }
-
-      if (selectedFiles.gewerbeanmeldung) {
-        Array.from(selectedFiles.gewerbeanmeldung).forEach(file => {
-          formDataToSend.append("gewerbeanmeldung", file);
-        });
-      }
-
-      if (selectedFiles.zertifikate) {
-        Array.from(selectedFiles.zertifikate).forEach(file => {
-          formDataToSend.append("zertifikate", file);
+      for (const field of docFields) {
+        selectedFiles[field].forEach(({ file }) => {
+          formDataToSend.append(field, file, file.name);
         });
       }
 
@@ -459,7 +480,7 @@ const FahrerRegistrierung = () => {
 
       console.log("Registration completed successfully with emails sent");
 
-      const rejected: { filename?: string; reason?: string }[] = Array.isArray(result?.rejectedFiles)
+      const rejected: { field?: string; filename?: string; reason?: string }[] = Array.isArray(result?.rejectedFiles)
         ? result.rejectedFiles
         : [];
 
@@ -467,13 +488,35 @@ const FahrerRegistrierung = () => {
         const details = rejected
           .map(r => `„${r.filename ?? 'Datei'}": ${r.reason ?? 'Die Datei konnte nicht hochgeladen werden.'}`)
           .join(' ');
-        setFileErrors(rejected.map(r => `„${r.filename ?? 'Datei'}": ${r.reason ?? ''}`.trim()));
+        const serverFieldErrors: Record<DocumentField, RejectedUploadItem[]> = {
+          fuehrerschein: [],
+          fahrerkarte: [],
+          gewerbeanmeldung: [],
+          zertifikate: [],
+        };
+        const unmappedErrors: string[] = [];
+        for (const r of rejected) {
+          const item: RejectedUploadItem = {
+            filename: r.filename ?? 'Datei',
+            reason: `„${r.filename ?? 'Datei'}“: ${r.reason ?? 'Die Datei konnte nicht hochgeladen werden.'}`,
+            hint: `Bitte senden Sie das Dokument per E-Mail an ${FALLBACK_EMAIL} nach.`,
+          };
+          if (r.field && (docFields as string[]).includes(r.field)) {
+            serverFieldErrors[r.field as DocumentField].push(item);
+          } else {
+            unmappedErrors.push(`${item.reason} ${item.hint}`);
+          }
+        }
+        setFieldFileErrors(serverFieldErrors);
+        setGeneralFileErrors(unmappedErrors);
         toast({
           title: "Registrierung erfolgreich – Dokument nicht hochgeladen",
-          description: `${details} Bitte senden Sie das Dokument per E-Mail an info@kraftfahrer-mieten.com nach.`,
+          description: `${details} Bitte senden Sie das Dokument per E-Mail an ${FALLBACK_EMAIL} nach.`,
           variant: "destructive",
         });
       } else {
+        setFieldFileErrors({ fuehrerschein: [], fahrerkarte: [], gewerbeanmeldung: [], zertifikate: [] });
+        setGeneralFileErrors([]);
         toast({
           title: "Registrierung erfolgreich!",
           description: "Vielen Dank für Ihre Registrierung! Wir werden Ihre Daten prüfen und uns bei Ihnen melden.",
@@ -512,13 +555,12 @@ const FahrerRegistrierung = () => {
         firmensitz_land: "",
       });
       setSelectedFiles({
-        fuehrerschein: null,
-        fahrerkarte: null,
-        gewerbeanmeldung: null,
-        zertifikate: null
+        fuehrerschein: [],
+        fahrerkarte: [],
+        gewerbeanmeldung: [],
+        zertifikate: []
       });
       setValidationErrors({});
-      setFileErrors([]);
 
     } catch (error: unknown) {
       const message = typeof error === 'string'
@@ -1130,6 +1172,111 @@ const FahrerRegistrierung = () => {
 
                     {/* Dokument-Uploads */}
                    <div className="space-y-4">
+                     {(() => {
+                       const renderUploadControls = (
+                         field: DocumentField,
+                         buttonLabel: string,
+                         ariaLabel: string
+                       ) => {
+                         const items = selectedFiles[field];
+                         const errors = fieldFileErrors[field];
+                         const isBusy = processingFields[field];
+                         return (
+                           <div className="w-full space-y-3">
+                             <input
+                               type="file"
+                               accept={DRIVER_UPLOAD_ACCEPT}
+                               multiple
+                               className="sr-only"
+                               id={field}
+                               aria-label={ariaLabel}
+                               disabled={isBusy || isLoading}
+                               onChange={(e) => void handleFileChange(field, e)}
+                             />
+                             <label
+                               htmlFor={field}
+                               className={buttonVariants({
+                                 variant: "outline",
+                                 size: "sm",
+                                 className: isBusy || isLoading
+                                   ? "pointer-events-none opacity-60"
+                                   : "cursor-pointer",
+                               })}
+                             >
+                               {isBusy ? (
+                                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                               ) : (
+                                 <Upload className="h-4 w-4" aria-hidden="true" />
+                               )}
+                               <span>{isBusy ? "Wird geprüft..." : items.length > 0 ? "Weitere Datei wählen" : buttonLabel}</span>
+                             </label>
+
+                             {items.length > 0 && (
+                               <ul
+                                 className="text-left space-y-1.5 rounded-md border border-primary/25 bg-background/80 p-2.5"
+                                 aria-label={`Ausgewählte Dateien für ${ariaLabel}`}
+                               >
+                                 {items.map((item, idx) => (
+                                   <li
+                                     key={`${item.file.name}-${item.file.size}-${item.file.lastModified}-${idx}`}
+                                     className="flex items-start justify-between gap-2 text-xs"
+                                   >
+                                     <div className="flex items-start gap-1.5 min-w-0">
+                                       <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                                       <div className="min-w-0">
+                                         <p className="font-medium text-foreground break-all">
+                                           {item.file.name}
+                                         </p>
+                                         <p className="text-muted-foreground">
+                                           {formatFileSize(item.file.size)}
+                                           {item.note ? ` · ${item.note}` : " · Bereit zum Hochladen"}
+                                         </p>
+                                       </div>
+                                     </div>
+                                     <Button
+                                       type="button"
+                                       variant="ghost"
+                                       size="sm"
+                                       className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive shrink-0"
+                                       onClick={() => handleRemoveFile(field, idx)}
+                                       aria-label={`${item.file.name} entfernen`}
+                                     >
+                                       <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                       <span className="sr-only">Entfernen</span>
+                                     </Button>
+                                   </li>
+                                 ))}
+                               </ul>
+                             )}
+
+                             {errors.length > 0 && (
+                               <div
+                                 id={`${field}-upload-error`}
+                                 role="alert"
+                                 className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-left text-xs sm:text-sm space-y-2 break-words"
+                               >
+                                 <div className="flex items-start gap-2 font-semibold text-destructive">
+                                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                                   <span>Datei konnte nicht übernommen werden</span>
+                                 </div>
+                                 <div className="space-y-2">
+                                   {errors.map((err, idx) => (
+                                     <div key={`${err.filename}-${idx}`} className="space-y-1">
+                                       <p className="text-destructive font-medium">{err.reason}</p>
+                                       {err.hint && (
+                                         <p className="text-foreground/90 text-xs leading-relaxed">{err.hint}</p>
+                                       )}
+                                     </div>
+                                   ))}
+                                 </div>
+                               </div>
+                             )}
+                           </div>
+                         );
+                       };
+
+                       return (
+                         <>
                      <Label className="text-base font-semibold">
                        Dokumente hochladen – erforderlich für die Prüfung
                      </Label>
@@ -1158,33 +1305,12 @@ const FahrerRegistrierung = () => {
                              </p>
                              <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded mb-3 space-y-1">
                                <p className="font-medium">📋 Erlaubte Formate: JPG/JPEG, PNG, PDF · Max. 5 MB pro Datei</p>
+                               <p>📱 iPhone-Fotos (HEIC/HEIF) und große Fotos werden nach Möglichkeit automatisch als JPG aufbereitet</p>
                                <p>📷 Fotos bitte gut lesbar, gerade, ohne Spiegelungen</p>
-                               <p>❌ Nicht erlaubt: HEIC/HEIF, ZIP/RAR, DOC/DOCX, EXE u. Ä.</p>
+                               <p>✉️ Falls der Upload am Handy nicht klappt: Nachreichung per E-Mail an {FALLBACK_EMAIL} möglich</p>
                                <p>🔒 Sicherheit: Dateien werden nicht öffentlich gespeichert; Zugriff nur über kurzlebige, signierte Links</p>
                              </div>
-                             {selectedFiles.fuehrerschein && selectedFiles.fuehrerschein.length > 0 && (
-                               <p className="text-xs text-primary font-medium">
-                                 ✓ {selectedFiles.fuehrerschein.length} Datei(en) ausgewählt
-                               </p>
-                             )}
-                             <Input
-                               type="file"
-                               accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                               multiple
-                               className="hidden"
-                               id="fuehrerschein"
-                               onChange={(e) => handleFileChange('fuehrerschein', e.target.files)}
-                             />
-                           <Button
-                             type="button"
-                             variant="outline"
-                             size="sm"
-                             onClick={() => document.getElementById('fuehrerschein')?.click()}
-                             aria-label="Führerschein hochladen"
-                           >
-                             <Upload className="h-4 w-4 mr-2" aria-hidden="true" />
-                             Datei wählen
-                           </Button>
+                             {renderUploadControls('fuehrerschein', 'Datei wählen', 'Führerschein hochladen')}
                          </div>
                        </div>
 
@@ -1208,33 +1334,12 @@ const FahrerRegistrierung = () => {
                              </p>
                              <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded mb-3 space-y-1">
                                <p className="font-medium">📋 Erlaubte Formate: JPG/JPEG, PNG, PDF · Max. 5 MB pro Datei</p>
+                               <p>📱 iPhone-Fotos (HEIC/HEIF) und große Fotos werden nach Möglichkeit automatisch als JPG aufbereitet</p>
                                <p>📷 Fotos bitte gut lesbar, gerade, ohne Spiegelungen</p>
-                               <p>❌ Nicht erlaubt: HEIC/HEIF, ZIP/RAR, DOC/DOCX, EXE u. Ä.</p>
+                               <p>✉️ Falls der Upload am Handy nicht klappt: Nachreichung per E-Mail an {FALLBACK_EMAIL} möglich</p>
                                <p>🔒 Sicherheit: Dateien werden nicht öffentlich gespeichert; Zugriff nur über kurzlebige, signierte Links</p>
                              </div>
-                             {selectedFiles.fahrerkarte && selectedFiles.fahrerkarte.length > 0 && (
-                               <p className="text-xs text-primary font-medium">
-                                 ✓ {selectedFiles.fahrerkarte.length} Datei(en) ausgewählt
-                               </p>
-                             )}
-                             <Input
-                               type="file"
-                               accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                               multiple
-                               className="hidden"
-                               id="fahrerkarte"
-                               onChange={(e) => handleFileChange('fahrerkarte', e.target.files)}
-                             />
-                           <Button
-                             type="button"
-                             variant="outline"
-                             size="sm"
-                             onClick={() => document.getElementById('fahrerkarte')?.click()}
-                             aria-label="Fahrerkarte hochladen"
-                           >
-                             <Upload className="h-4 w-4 mr-2" aria-hidden="true" />
-                             Datei wählen
-                           </Button>
+                             {renderUploadControls('fahrerkarte', 'Datei wählen', 'Fahrerkarte hochladen')}
                          </div>
                        </div>
                      </div>
@@ -1251,32 +1356,12 @@ const FahrerRegistrierung = () => {
                           </p>
                          <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded mb-3 space-y-1">
                            <p className="font-medium">📋 Erlaubte Formate: JPG/JPEG, PNG, PDF · Max. 5 MB pro Datei</p>
+                           <p>📱 iPhone-Fotos (HEIC/HEIF) und große Fotos werden nach Möglichkeit automatisch als JPG aufbereitet</p>
                            <p>📷 Bitte gut lesbar, gerade, ohne Spiegelungen</p>
+                           <p>✉️ Falls der Upload am Handy nicht klappt: Registrierung ohne Upload absenden und Dokument per E-Mail an {FALLBACK_EMAIL} nachreichen</p>
                            <p>🔒 Sicherheit: Dateien werden nicht öffentlich gespeichert; Zugriff nur über kurzlebige, signierte Links</p>
                          </div>
-                         {selectedFiles.gewerbeanmeldung && selectedFiles.gewerbeanmeldung.length > 0 && (
-                           <p className="text-xs text-primary font-medium">
-                             ✓ {selectedFiles.gewerbeanmeldung.length} Datei(en) ausgewählt
-                           </p>
-                         )}
-                         <Input
-                           type="file"
-                           accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                           multiple
-                           className="hidden"
-                           id="gewerbeanmeldung"
-                           onChange={(e) => handleFileChange('gewerbeanmeldung', e.target.files)}
-                         />
-                         <Button
-                           type="button"
-                           variant="outline"
-                           size="sm"
-                           onClick={() => document.getElementById('gewerbeanmeldung')?.click()}
-                           aria-label="Gewerbeanmeldung hochladen"
-                         >
-                           <Upload className="h-4 w-4 mr-2" aria-hidden="true" />
-                           Datei wählen
-                         </Button>
+                         {renderUploadControls('gewerbeanmeldung', 'Datei wählen', 'Gewerbeanmeldung hochladen')}
                        </div>
                      </div>
 
@@ -1289,49 +1374,29 @@ const FahrerRegistrierung = () => {
                            </p>
                           <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded mb-3 space-y-1">
                             <p className="font-medium">📋 Erlaubte Formate: JPG/JPEG, PNG, PDF · Max. 5 MB pro Datei</p>
+                            <p>📱 iPhone-Fotos (HEIC/HEIF) und große Fotos werden nach Möglichkeit automatisch als JPG aufbereitet</p>
                             <p>📷 Fotos bitte gut lesbar, gerade, ohne Spiegelungen</p>
-                            <p>❌ Nicht erlaubt: HEIC/HEIF, ZIP/RAR, DOC/DOCX, EXE u. Ä.</p>
+                            <p>✉️ Falls der Upload am Handy nicht klappt: Nachreichung per E-Mail an {FALLBACK_EMAIL} möglich</p>
                             <p>🔒 Sicherheit: Dateien werden nicht öffentlich gespeichert; Zugriff nur über kurzlebige, signierte Links</p>
                           </div>
-                          {selectedFiles.zertifikate && selectedFiles.zertifikate.length > 0 && (
-                            <p className="text-xs text-primary font-medium">
-                              ✓ {selectedFiles.zertifikate.length} Datei(en) ausgewählt
-                            </p>
-                          )}
-                          <Input
-                            type="file"
-                            accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                            multiple
-                            className="hidden"
-                            id="zertifikate"
-                            onChange={(e) => handleFileChange('zertifikate', e.target.files)}
-                          />
-                         <Button
-                           type="button"
-                           variant="outline"
-                           size="sm"
-                           onClick={() => document.getElementById('zertifikate')?.click()}
-                           aria-label="Zertifikate hochladen"
-                         >
-                           <Upload className="h-4 w-4 mr-2" aria-hidden="true" />
-                           Dateien wählen
-                         </Button>
+                          {renderUploadControls('zertifikate', 'Dateien wählen', 'Zertifikate hochladen')}
                        </div>
                      </div>
 
                      {/* File Validation Results */}
-                     {fileErrors.length > 0 && (
-                       <div className="bg-muted/50 p-4 rounded-lg">
-                         <h5 className="font-medium mb-2">Datei-Validierung:</h5>
-                         <div className="text-sm space-y-1">
-                           {fileErrors.map((error, index) => (
-                             <p key={index} className={error.includes('✓ OK') ? 'text-green-600' : 'text-destructive'}>
-                               {error}
-                             </p>
-                           ))}
-                         </div>
+                     {generalFileErrors.length > 0 && (
+                       <div role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm space-y-1">
+                         <h5 className="font-semibold text-destructive mb-1">Hinweis zu hochgeladenen Dateien:</h5>
+                         {generalFileErrors.map((error, index) => (
+                           <p key={index} className="text-destructive">
+                             {error}
+                           </p>
+                         ))}
                        </div>
                      )}
+                         </>
+                       );
+                     })()}
                    </div>
 
                     <div>
@@ -1388,10 +1453,10 @@ const FahrerRegistrierung = () => {
                     type="submit" 
                     className="w-full" 
                     size="lg"
-                    disabled={isLoading}
+                    disabled={isLoading || isProcessingFiles}
                     aria-label="Registrierung abschließen"
                   >
-                    {isLoading ? "Registrierung läuft..." : "Jetzt registrieren"}
+                    {isLoading ? "Registrierung läuft..." : isProcessingFiles ? "Dateien werden geprüft..." : "Jetzt registrieren"}
                   </Button>
                 </form>
               </CardContent>

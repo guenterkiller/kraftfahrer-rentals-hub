@@ -4,13 +4,26 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { normalizeAvailability } from '../../../supabase/functions/fahrerwerden/availability';
 import { serializeAvailability, displayAvailability } from '../driverRegistration';
+import { DRIVER_DOCS_BUCKET, ALLOWED_MIME_TYPES, MAX_FILE_SIZE } from '../../../supabase/functions/_shared/storage-config';
+import { prepareUploadFiles } from '../../utils/fileValidation';
 
 // Execute the actual production handler; every external import is replaced.
 // An unexpected import fails closed, so these tests cannot send mail or reach Supabase.
 function fixture() {
   const writes: { table: string; value: any }[] = [];
+  const uploads: { bucket: string; path: string; type: string; size: number }[] = [];
   const mails: any[] = [];
   const db = {
+    storage: {
+      from(bucket: string) {
+        return {
+          async upload(path: string, file: File) {
+            uploads.push({ bucket, path, type: file.type, size: file.size });
+            return { data: { path }, error: null };
+          },
+        };
+      },
+    },
     from(table: string) {
       return {
         select() { return { eq() { return { maybeSingle: async () => ({ data: null, error: null }) }; } }; },
@@ -35,7 +48,7 @@ function fixture() {
     if (id === 'npm:react@18.3.1') return { default: { createElement: () => ({}) } };
     if (id.endsWith('/driver-registration-confirmation.tsx')) return { DriverRegistrationConfirmation: () => null };
     if (id.endsWith('/admin-driver-notification.tsx')) return { AdminDriverNotification: () => null };
-    if (id.endsWith('/storage-config.ts')) return { DRIVER_DOCS_BUCKET: 'mock-only', ALLOWED_MIME_TYPES: new Set(), MAX_FILE_SIZE: 5242880 };
+    if (id.endsWith('/storage-config.ts')) return { DRIVER_DOCS_BUCKET, ALLOWED_MIME_TYPES, MAX_FILE_SIZE };
     if (id.endsWith('/terms-version.ts')) return { TERMS_VERSION_DRIVER: 'unchanged-mock-version' };
     throw new Error(`Unexpected external import: ${id}`);
   };
@@ -47,7 +60,7 @@ function fixture() {
     Deno: { env: { get: (name: string) => name === 'MAIL_FROM' ? 'info@kraftfahrer-mieten.com' : 'mock-not-a-secret' } },
   });
   if (!handler) throw new Error('Production handler was not registered by serve');
-  return { handler, writes, mails };
+  return { handler, writes, uploads, mails };
 }
 
 const base = { name: 'TEST Fahrer', email: 'test@example.invalid', phone: '000', strasse: 'Testweg', hausnummer: '1', plz: '00000', ort: 'Testort', land: 'Deutschland' };
@@ -95,5 +108,61 @@ describe('Produktive Registrierung: echter Handler mit isolierter Speicherung', 
     const f = fixture();
     expect((await f.handler(request(undefined, kind))).status).toBe(200);
     expect(f.writes.find(write => write.table === 'fahrer_profile')?.value[0].verfuegbarkeit).toBeNull();
+  });
+
+  it('vorbereitete mobile Uploads (Android-PDF ohne MIME, HEIC->JPG, PNG, JPG) passieren checkUpload im produktiven Handler', async () => {
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+    const pdfBytes = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n');
+    const heicBytes = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
+
+    const prepared = await prepareUploadFiles(
+      [
+        new File([pdfBytes], 'gewerbeanmeldung_android', { type: '' }),
+        new File([heicBytes], 'IMG_Gewerbe.HEIC', { type: 'image/heic' }),
+        new File([jpegBytes], 'fuehrerschein.JPG', { type: 'image/jpg' }),
+        new File([pngBytes], 'fahrerkarte', { type: '' }),
+      ],
+      { convertImageToJpeg: async () => new Blob([jpegBytes], { type: 'image/jpeg' }) }
+    );
+    expect(prepared.rejected).toHaveLength(0);
+    expect(prepared.accepted).toHaveLength(4);
+
+    const form = new FormData();
+    Object.entries(base).forEach(([k, v]) => form.append(k, v));
+    form.append('gewerbeanmeldung', prepared.accepted[0]!.file, prepared.accepted[0]!.file.name);
+    form.append('gewerbeanmeldung', prepared.accepted[1]!.file, prepared.accepted[1]!.file.name);
+    form.append('fuehrerschein', prepared.accepted[2]!.file, prepared.accepted[2]!.file.name);
+    form.append('fahrerkarte', prepared.accepted[3]!.file, prepared.accepted[3]!.file.name);
+
+    const f = fixture();
+    const response = await f.handler(new Request('http://isolated.invalid/fahrerwerden', { method: 'POST', body: form }));
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.rejectedFiles).toEqual([]);
+    expect(f.uploads).toHaveLength(4);
+    expect(f.uploads.map(u => u.type)).toEqual(['image/jpeg', 'image/png', 'application/pdf', 'image/jpeg']);
+    const docRows = f.writes.find(w => w.table === 'fahrer_dokumente')?.value ?? [];
+    expect(docRows).toHaveLength(4);
+    expect(docRows.some((d: any) => d.type === 'gewerbeanmeldung' && d.filename === 'gewerbeanmeldung_android.pdf')).toBe(true);
+    expect(docRows.some((d: any) => d.type === 'gewerbeanmeldung' && d.filename === 'IMG_Gewerbe.jpg')).toBe(true);
+  });
+
+  it('rohes HEIC direkt am Server bleibt weiterhin serverseitig gesperrt (keine MIME-Aufweichung)', async () => {
+    const heicBytes = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
+    const form = new FormData();
+    Object.entries(base).forEach(([k, v]) => form.append(k, v));
+    form.append('gewerbeanmeldung', new File([heicBytes], 'IMG_001.HEIC', { type: 'image/heic' }));
+
+    const f = fixture();
+    const response = await f.handler(new Request('http://isolated.invalid/fahrerwerden', { method: 'POST', body: form }));
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(f.uploads).toHaveLength(0);
+    expect(json.rejectedFiles).toHaveLength(1);
+    expect(json.rejectedFiles[0].field).toBe('gewerbeanmeldung');
   });
 });
