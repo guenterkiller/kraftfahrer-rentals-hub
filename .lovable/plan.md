@@ -33,7 +33,7 @@ Weitere Befunde:
 - Rechnungsprozess: Es gibt im Adminbereich keine Rechnungserstellung, nur die Anzeige der Rechnungsdaten. Die Rechnungsfelder in `job_requests` sind bei 0 Aufträgen gefüllt.
 - Mehrstunden/Tarife: werden nicht im Admin gepflegt, sondern kommen aus den getesteten Modulen (`kostenUebersicht`, `driverOfferRemuneration`, `driverOfferCommission`).
 - Historie: `admin_actions` wird geschrieben, aber nirgends im Adminbereich angezeigt.
-- Schalter `driver_contract_required` ist aus; Vertragseinladung und Genehmigung laufen also noch getrennt.
+- Schalter `driver_contract_required` ist aus.
 
 ## 2. Dopplungen und Komplexität (nur Prüfhinweise, nichts löschen)
 
@@ -90,7 +90,7 @@ Regressionstests je Stufe (ohne echte Mails, nur mit Testkennzeichen-Daten):
 - Jede Aktion aus Abschnitt 1 einmal auslösen bis zur Rückfrage bzw. mit abgefangenem Serveraufruf und prüfen, dass Ziel und Inhalt des Aufrufs unverändert sind.
 - Anmeldung, automatische Abmeldung, Zugriff ohne Adminrolle wird abgewiesen.
 - Dokument ansehen und herunterladen.
-- Handy 390 px und 320 px sowie 1280 px: kein Überlauf, alle Knöpfe erreichbar.
+- Handy 390/320 px und 1280 px: kein Überlauf, alle Knöpfe erreichbar.
 - Bestehende Tests und Prüfung der 22 vorgerenderten Seiten bleiben grün.
 - Prüfsumme der Fahrer-, Auftrags- und Mailprotokoll-Zeilen vor und nach dem Test identisch.
 
@@ -98,7 +98,7 @@ Regressionstests je Stufe (ohne echte Mails, nur mit Testkennzeichen-Daten):
 
 1. Stufe A: Reiter einführen und vorhandene Blöcke unverändert einsortieren; Banner und Analytics nach hinten; Überschriften berichtigen.
 2. Stufe B: Filter „Aktiv" als Standard plus Suche für Aufträge und Fahrer; Zuweisungsliste mit Filter „nur aktive".
-3. Stufe C: Tabellen- und Kartenansicht je Liste zu einer Zeilenkomponente mit gemeinsamen Aktionen zusammenführen; Seite in Dateien je Reiter aufteilen. Verhalten bleibt gleich.
+3. Stufe C: Tabellen- und Kartenansicht je Liste zu einer Zeilenkomponente mit gemeinsamen Aktionen zusammenführen; Seite in Dateien je Reiter aufteilen.
 4. Stufe D: „Fahrer hinzufügen" und optional Admin-Upload nach Abschnitt 4.
 5. Stufe E: Prüfhinweise aus Abschnitt 2 einzeln klären (erst lesend, dann Entscheidung je Punkt). Anzeige der Historie aus `admin_actions` als reine Leseliste möglich.
 
