@@ -27,3 +27,4 @@
 - supabase/functions has its own AGENTS.md; read it before changing files there.
 - `src/lib/driverOfferRemuneration.ts` mirrors `_shared/driver-offer-remuneration.ts` (tested). Why: preview = stored v3.
 
+- Admin sections stay mounted and are only hidden per tab (`?bereich=`); list filters/search are pure display functions in `src/lib/adminFilters.ts` (tested, counts must sum to totals) and never call the server. Why: navigation changes must not alter load timing, dialogs or business actions.

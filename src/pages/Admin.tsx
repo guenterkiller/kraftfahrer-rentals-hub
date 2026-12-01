@@ -3076,7 +3076,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                   )}
 
                   {assignment.status === 'assigned' && (
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex flex-col md:flex-row gap-2 pt-2">
                        <Button
                          size="sm"
                          onClick={() => confirmAndSend(assignment.id)}
@@ -3099,7 +3099,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                   )}
 
                   {assignment.status === 'confirmed' && (
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex flex-col md:flex-row gap-2 pt-2">
                       <Button
                         size="sm"
                         variant="destructive"
