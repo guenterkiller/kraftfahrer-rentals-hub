@@ -1,6 +1,6 @@
 # Vereinfachungsplan Adminbereich (nur Bericht, keine Umsetzung)
 
-Stand: rein lesende Prüfung von Code und Datenbank am 01.12.2026. Es wurde nichts geändert. Jede Stufe unten braucht eine eigene ausdrückliche Freigabe von Günter Killer.
+Stand: rein lesende Prüfung von Code und Datenbank am 01.12.2026. Es wurde nichts geändert. Jede Stufe braucht eine eigene Freigabe von Günter Killer.
 
 ## 1. Verifizierte Funktionslandkarte
 
@@ -47,7 +47,7 @@ Weitere Befunde:
 - Die Statusregel für Aufträge erlaubt weder „confirmed" noch „no_show", die Funktionen `admin_confirm_assignment` und `admin_mark_no_show` setzen diese Werte aber. Ob das im Betrieb Fehler auslöst, ist nicht geprüft – vor jeder Änderung an Zuweisungen klären.
 - `admin_mark_no_show` existiert in zwei Fassungen; die Gebührenstaffel weicht von der notierten 150-€-Regel ab.
 - „Auftragsmails reaktivieren" (Zeile 1233) setzt den Fahrerstatus direkt auf „genehmigt", ohne den Freigabeweg.
-- Serverfunktionen ohne Aufruf aus der Webseite: `broadcast-job-invites`, `broadcast-job-to-drivers`, `send-nurture-email`, `send-driver-job-notification`, `send-fahrer-anfrage-email`, `admin-reset-jobs`, `send-customer-assignment-notice-test`, `driver-info-newsletter`, `check-admin-login`, `admin-auth-check`, `reset-admin-password`, `upload-fahrer-dokumente`. Ob sie anderweitig genutzt werden, ist nicht geprüft.
+- Zwölf Serverfunktionen ohne Aufruf aus der Webseite, u. a. `broadcast-job-invites`, `broadcast-job-to-drivers`, `send-nurture-email`, `admin-reset-jobs`, `driver-info-newsletter`, `upload-fahrer-dokumente`. Andere Nutzung nicht geprüft.
 
 ## 3. Vorgeschlagene Navigationsstruktur
 
@@ -73,7 +73,7 @@ Sichere Umsetzungsidee (eigene Freigabe nötig, da neue Serverfunktion):
 - Neue Funktion nach dem Muster von `admin-create-job`: Adminrolle serverseitig prüfen, E-Mail-Dublette prüfen, Fahrer mit Status „wartend" anlegen, Eintrag in `admin_actions`.
 - Keine Zustimmungs-/AGB-Felder füllen und keine Mail versenden; Vertragslink und Genehmigung laufen danach über die vorhandenen Knöpfe.
 - Kein Schema-Umbau; Testkennzeichen setzt die Datenbank weiterhin selbst.
-- Optional später: Admin-Upload für per E-Mail erhaltene Unterlagen (Fall Hansch-Gaebel) mit denselben Dateiregeln wie die Registrierung.
+- Optional später: Admin-Upload für per E-Mail erhaltene Unterlagen mit den Dateiregeln der Registrierung.
 
 ## 5. Risikomatrix und Testcheckliste
 
@@ -107,4 +107,3 @@ Regressionstests je Stufe (ohne echte Mails, nur mit Testkennzeichen-Daten):
 - Stufen A–C betreffen nur `src/pages/Admin.tsx` und neue Dateien unter `src/components/admin/`; keine Serverfunktion, keine Migration, keine Berechtigungsänderung.
 - Reiter in Stufe A mit dauerhaft eingehängten Inhalten, damit Ladezeitpunkte und Dialoge gleich bleiben.
 - Filterlogik als reine Funktionen mit Tests (Statuszuordnung Aufträge/Fahrer/Zuweisungen).
-- Veröffentlichung jeweils erst nach Freigabe über neuen Build und IONOS-Upload.
