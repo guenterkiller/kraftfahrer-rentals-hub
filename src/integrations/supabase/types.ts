@@ -24,6 +24,7 @@ export type Database = {
           job_id: string | null
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_email?: string | null
@@ -69,6 +70,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -93,6 +95,7 @@ export type Database = {
         Row: {
           admin_email: string
         }
+        ComputedFields: never
         Insert: {
           admin_email: string
         }
@@ -118,6 +121,7 @@ export type Database = {
           token_expires_at: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           created_at?: string
@@ -196,6 +200,7 @@ export type Database = {
           template: string
           text_body: string | null
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           bcc?: string[] | null
@@ -261,6 +266,7 @@ export type Database = {
           id: string
           opted_out_at: string
         }
+        ComputedFields: never
         Insert: {
           email: string
           id?: string
@@ -281,6 +287,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -312,6 +319,7 @@ export type Database = {
           ip: unknown
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           consent_text: string
           content_hash: string
@@ -369,6 +377,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           contract_version: string
           created_at?: string
@@ -418,6 +427,7 @@ export type Database = {
           subject: string | null
           template: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           created_at?: string
@@ -478,6 +488,7 @@ export type Database = {
           uploaded_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fahrer_id: string
@@ -553,6 +564,7 @@ export type Database = {
           verfuegbarkeit: string | null
           vorname: string
         }
+        ComputedFields: never
         Insert: {
           adresse?: string | null
           agb_accepted_at?: string | null
@@ -652,6 +664,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -700,6 +713,7 @@ export type Database = {
           times_entered: boolean | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           admin_note?: string | null
@@ -787,6 +801,7 @@ export type Database = {
           size_bytes: number | null
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           filename: string
@@ -835,6 +850,7 @@ export type Database = {
           terms_version: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           assignment_id?: string | null
@@ -968,6 +984,7 @@ export type Database = {
           weekend_days: string[] | null
           zeitraum: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -1088,6 +1105,7 @@ export type Database = {
           id: string
           job_id: string
         }
+        ComputedFields: never
         Insert: {
           antwort: string
           created_at?: string
@@ -1118,6 +1136,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1138,6 +1157,7 @@ export type Database = {
           route: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1161,6 +1181,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1182,6 +1203,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1205,6 +1227,7 @@ export type Database = {
           rating: string | null
           route: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1248,7 +1271,10 @@ export type Database = {
         Args: { _assignment_id: string }
         Returns: boolean
       }
-      admin_delete_access_allowed: { Args: never; Returns: boolean }
+      admin_delete_access_allowed: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       admin_delete_driver: {
         Args: { _confirm_email: string; _driver_id: string }
         Returns: Json
@@ -1406,14 +1432,17 @@ export type Database = {
           tier: string
         }[]
       }
-      cleanup_old_admin_sessions: { Args: never; Returns: undefined }
+      cleanup_old_admin_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       ensure_job_assignment: {
         Args: { p_driver_id: string; p_job_id: string }
         Returns: undefined
       }
       is_admin: { Args: { user_uuid: string }; Returns: boolean }
       is_admin_user:
-        | { Args: never; Returns: boolean }
+        | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { user_uuid?: string }; Returns: boolean }
       is_test_email: { Args: { _email: string }; Returns: boolean }
       log_job_mail: {
@@ -1447,7 +1476,7 @@ export type Database = {
         Returns: string
       }
       subscribe_to_job_alerts: { Args: { _email: string }; Returns: string }
-      test_purge_active: { Args: never; Returns: boolean }
+      test_purge_active: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       billing_model_enum: "direct" | "agency"
