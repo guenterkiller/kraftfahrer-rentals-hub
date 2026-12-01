@@ -817,21 +817,37 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
     });
   }, [fahrer]);
 
-  // ---- Stufen A/B: Reiter, Filter und Suche (reine Anzeige, Zustand steht in der Adresse) ----
+  // ---- Stufen A/B: Reiter, Filter und Suche (reine Anzeige) ----
+  // Nur der Reiter steht in der Adresse. Filter und Suchtext bleiben lokal,
+  // damit keine Namen/PLZ in Adresse, Verlauf oder Tracking-URLs gelangen
+  // und Tippen/Filtern keinen Seitenwechsel (Sprung nach oben) auslöst.
   const [searchParams, setSearchParams] = useSearchParams();
-  const setParam = (key: string, value: string, standard: string) => {
+  const ALT_PARAMS = ['auftraege', 'auftragssuche', 'fahrer', 'fahrersuche', 'zuweisungen'];
+  const setBereich = (value: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (!value || value === standard) next.delete(key); else next.set(key, value);
+      ALT_PARAMS.forEach((k) => next.delete(k));
+      if (!value || value === 'auftraege') next.delete('bereich'); else next.set('bereich', value);
       return next;
-    }, { replace: key !== 'bereich' });
+    });
   };
+  useEffect(() => {
+    // Früher gespeicherte Such-/Filterangaben aus alten Adressen entfernen (ohne Verlaufseintrag).
+    if (ALT_PARAMS.some((k) => searchParams.has(k))) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        ALT_PARAMS.forEach((k) => next.delete(k));
+        return next;
+      }, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const bereich = parseBereich(searchParams.get('bereich'));
-  const jobFilter = parseJobFilter(searchParams.get('auftraege'));
-  const jobSuche = searchParams.get('auftragssuche') ?? '';
-  const fahrerFilter = parseFahrerFilter(searchParams.get('fahrer'));
-  const fahrerSuche = searchParams.get('fahrersuche') ?? '';
-  const zuweisungFilter = parseZuweisungFilter(searchParams.get('zuweisungen'));
+  const [jobFilter, setJobFilter] = useState(() => parseJobFilter(null));
+  const [jobSuche, setJobSuche] = useState('');
+  const [fahrerFilter, setFahrerFilter] = useState(() => parseFahrerFilter(null));
+  const [fahrerSuche, setFahrerSuche] = useState('');
+  const [zuweisungFilter, setZuweisungFilter] = useState(() => parseZuweisungFilter(null));
 
   const jobCounts = React.useMemo(() => countJobs(jobRequests), [jobRequests]);
   const fahrerCounts = React.useMemo(() => countFahrer(fahrer), [fahrer]);
@@ -1792,7 +1808,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
 
         <AdminBereichNav
           bereich={bereich}
-          onChange={(b) => setParam('bereich', b, 'auftraege')}
+          onChange={(b) => setBereich(b)}
           hinweise={{ auftraege: jobCounts.aktiv, fahrer: fahrerCounts.wartend }}
         />
 
@@ -1834,9 +1850,9 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
               labels={JOB_FILTER_LABEL}
               counts={jobCounts}
               wert={jobFilter}
-              onWert={(v) => setParam('auftraege', v, 'aktiv')}
+              onWert={setJobFilter}
               suche={jobSuche}
-              onSuche={(v) => setParam('auftragssuche', v, '')}
+              onSuche={setJobSuche}
               suchePlatzhalter="Kunde, Firma, Ort …"
               treffer={visibleJobRequests.length}
               gesamt={jobRequests.length}
@@ -2517,9 +2533,9 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
               labels={FAHRER_FILTER_LABEL}
               counts={fahrerCounts}
               wert={fahrerFilter}
-              onWert={(v) => setParam('fahrer', v, 'alle')}
+              onWert={setFahrerFilter}
               suche={fahrerSuche}
-              onSuche={(v) => setParam('fahrersuche', v, '')}
+              onSuche={setFahrerSuche}
               suchePlatzhalter="Name, Ort, PLZ, Führerscheinklasse …"
               treffer={visibleFahrer.length}
               gesamt={fahrer.length}
@@ -3016,7 +3032,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
             labels={ZUWEISUNG_FILTER_LABEL}
             counts={zuweisungCounts}
             wert={zuweisungFilter}
-            onWert={(v) => setParam('zuweisungen', v, 'aktiv')}
+            onWert={setZuweisungFilter}
             treffer={visibleAssignments.length}
             gesamt={jobAssignments.length}
           />
