@@ -32,6 +32,7 @@ import { Eye, Download, ChevronDown, ChevronRight, LogOut, FileText, Image, User
 import { ContactDataDialog } from "@/components/ContactDataDialog";
 import { BillingDataBlock } from "@/components/BillingDataBlock";
 import { DriverLocationBlock } from "@/components/DriverLocationBlock";
+import { DriverQualificationBlock } from "@/components/admin/DriverQualificationBlock";
 import { DriverAddressDialog, type DriverAddressDriver } from "@/components/DriverAddressDialog";
 import { NoShowDialog } from "@/components/NoShowDialog";
 import { CreateJobDialog } from "@/components/CreateJobDialog";
@@ -80,6 +81,10 @@ interface FahrerProfile {
   plz: string | null;
   beschreibung: string | null;
   verfuegbarkeit?: string | null;
+  erfahrung_jahre?: number | null;
+  spezialanforderungen?: string[] | null;
+  bf2_erlaubnis?: boolean | null;
+  bf3_erlaubnis?: boolean | null;
 }
 
 interface DocumentFile {
@@ -2734,6 +2739,15 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                                   telefon={f.telefon}
                                   fuehrerscheinklassen={f.fuehrerscheinklassen}
                                 />
+                                <DriverQualificationBlock
+                                  erfahrung_jahre={f.erfahrung_jahre}
+                                  spezialisierungen={f.spezialisierungen}
+                                  spezialanforderungen={f.spezialanforderungen}
+                                  bf2_erlaubnis={f.bf2_erlaubnis}
+                                  bf3_erlaubnis={f.bf3_erlaubnis}
+                                  verfuegbare_regionen={f.verfuegbare_regionen}
+                                  verfuegbarkeit={f.verfuegbarkeit}
+                                />
                                 {renderDriverDocuments(f.id)}
                               </div>
                             </TableCell>
@@ -2913,6 +2927,15 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                                 email={f.email}
                                 telefon={f.telefon}
                                 fuehrerscheinklassen={f.fuehrerscheinklassen}
+                              />
+                              <DriverQualificationBlock
+                                erfahrung_jahre={f.erfahrung_jahre}
+                                spezialisierungen={f.spezialisierungen}
+                                spezialanforderungen={f.spezialanforderungen}
+                                bf2_erlaubnis={f.bf2_erlaubnis}
+                                bf3_erlaubnis={f.bf3_erlaubnis}
+                                verfuegbare_regionen={f.verfuegbare_regionen}
+                                verfuegbarkeit={f.verfuegbarkeit}
                               />
                               {renderDriverDocuments(f.id)}
                             </div>

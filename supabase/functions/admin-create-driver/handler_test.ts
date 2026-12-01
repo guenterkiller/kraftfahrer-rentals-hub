@@ -5,7 +5,9 @@ import { MANUAL_DRIVER_DUPLICATE_MESSAGE } from './manual-driver.ts';
 const valid = {
   vorname: 'TEST', nachname: 'Fahrer', email: 'Neu@Example.invalid', telefon: '+49 170 1234567',
   strasse: 'Testweg', hausnummer: '1a', plz: '12345', ort: 'Teststadt', land: 'Deutschland',
-  fuehrerscheinklassen: ['CE', 'C'],
+  fuehrerscheinklassen: ['CE', 'C'], erfahrung_jahre: '10',
+  spezialisierungen: ['Fernverkehr'], spezialanforderungen: ['Nachtschicht möglich'], bf2_erlaubnis: true,
+  verfuegbare_regionen: ['Hessen'], verfuegbarkeit: 'absprache', beschreibung: 'Telefonisch aufgenommen',
 };
 
 // deno-lint-ignore no-explicit-any
@@ -66,7 +68,7 @@ Deno.test('Pflichtfelder fehlen: 400 mit Feldfehlern, nichts gespeichert', async
   const res = await t.call({ vorname: '', nachname: 'X', email: 'kein-email', telefon: '', fuehrerscheinklassen: [] });
   assertEquals(res.status, 400);
   const body = await res.json();
-  assertEquals(Object.keys(body.fieldErrors).sort(), ['email', 'fuehrerscheinklassen', 'telefon', 'vorname']);
+  assertEquals(Object.keys(body.fieldErrors).sort(), ['email', 'erfahrung_jahre', 'fuehrerscheinklassen', 'hausnummer', 'land', 'ort', 'plz', 'strasse', 'telefon', 'vorname']);
   assertEquals(t.calls.length, 0);
 });
 
@@ -96,12 +98,30 @@ Deno.test('gültig: genau ein Insert mit Status pending, ohne Zustimmung und ohn
   assertEquals(inserts[0].value, [{
     vorname: 'TEST', nachname: 'Fahrer', email: 'neu@example.invalid', telefon: '+49 170 1234567',
     strasse: 'Testweg', hausnummer: '1a', plz: '12345', ort: 'Teststadt', land: 'Deutschland',
-    adresse: 'Testweg 1a', fuehrerscheinklassen: ['C', 'CE'], status: 'pending',
+    adresse: 'Testweg 1a', fuehrerscheinklassen: ['C', 'CE'], erfahrung_jahre: 10,
+    spezialisierungen: ['Fernverkehr'], spezialanforderungen: ['Nachtschicht möglich'], bf2_erlaubnis: true, bf3_erlaubnis: false,
+    verfuegbare_regionen: ['Hessen'], verfuegbarkeit: 'absprache', beschreibung: 'Telefonisch aufgenommen', status: 'pending',
   }]);
   assert(!t.calls.some((c) => ['update', 'upsert', 'delete'].includes(c.op)));
   const log = t.calls.find((c) => c.table === 'admin_actions');
   assertEquals(log?.value.action, 'admin_create_driver');
   assert(!JSON.stringify(log?.value.note).includes('example.invalid'));
+});
+
+Deno.test('nur Klasse B oder unbekannte Listenwerte: 400, nichts gespeichert', async () => {
+  for (const [patch, feld] of [
+    [{ fuehrerscheinklassen: ['B'] }, 'fuehrerscheinklassen'],
+    [{ spezialisierungen: ['Erfunden'] }, 'spezialisierungen'],
+    [{ verfuegbare_regionen: ['Atlantis'] }, 'verfuegbare_regionen'],
+    [{ erfahrung_jahre: '3' }, 'erfahrung_jahre'],
+    [{ verfuegbarkeit: 'ab_datum', verfuegbarkeit_datum: '2000-01-01' }, 'verfuegbarkeit'],
+  ] as const) {
+    const t = setup();
+    const res = await t.call({ ...valid, ...patch });
+    assertEquals(res.status, 400, feld);
+    assertEquals(Object.keys((await res.json()).fieldErrors), [feld]);
+    assertEquals(t.calls.length, 0);
+  }
 });
 
 Deno.test('Funktion enthält keinen Mailversand', async () => {

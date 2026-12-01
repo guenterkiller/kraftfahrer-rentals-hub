@@ -27,6 +27,9 @@ verify_jwt = true
 [functions.admin-create-driver]
 verify_jwt = true
 
+[functions.admin-upload-driver-document]
+verify_jwt = true
+
 [functions.admin-data-fetch]
 verify_jwt = true
 
