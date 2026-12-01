@@ -6,7 +6,14 @@ import { DriverContractInvites } from "@/components/admin/DriverContractInvites"
 import { TestDataCleanup } from "@/components/admin/TestDataCleanup";
 import { CustomerConfirmationEvidence } from '@/components/admin/CustomerConfirmationEvidence';
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AdminBereichNav } from "@/components/admin/AdminBereichNav";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
+import {
+  parseBereich, parseJobFilter, parseFahrerFilter, parseZuweisungFilter,
+  filterJobs, filterFahrer, filterZuweisungen, countJobs, countFahrer, countZuweisungen,
+  JOB_FILTER, JOB_FILTER_LABEL, FAHRER_FILTER, FAHRER_FILTER_LABEL, ZUWEISUNG_FILTER, ZUWEISUNG_FILTER_LABEL,
+} from "@/lib/adminFilters";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -809,6 +816,33 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
       return dateB.getTime() - dateA.getTime();
     });
   }, [fahrer]);
+
+  // ---- Stufen A/B: Reiter, Filter und Suche (reine Anzeige, Zustand steht in der Adresse) ----
+  const [searchParams, setSearchParams] = useSearchParams();
+  const setParam = (key: string, value: string, standard: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!value || value === standard) next.delete(key); else next.set(key, value);
+      return next;
+    }, { replace: key !== 'bereich' });
+  };
+  const bereich = parseBereich(searchParams.get('bereich'));
+  const jobFilter = parseJobFilter(searchParams.get('auftraege'));
+  const jobSuche = searchParams.get('auftragssuche') ?? '';
+  const fahrerFilter = parseFahrerFilter(searchParams.get('fahrer'));
+  const fahrerSuche = searchParams.get('fahrersuche') ?? '';
+  const zuweisungFilter = parseZuweisungFilter(searchParams.get('zuweisungen'));
+
+  const jobCounts = React.useMemo(() => countJobs(jobRequests), [jobRequests]);
+  const fahrerCounts = React.useMemo(() => countFahrer(fahrer), [fahrer]);
+  const zuweisungCounts = React.useMemo(() => countZuweisungen(jobAssignments), [jobAssignments]);
+  const visibleJobRequests = React.useMemo(
+    () => filterJobs(sortedJobRequests, jobFilter, jobSuche), [sortedJobRequests, jobFilter, jobSuche]);
+  const visibleFahrer = React.useMemo(
+    () => filterFahrer(sortedFahrer, fahrerFilter, fahrerSuche), [sortedFahrer, fahrerFilter, fahrerSuche]);
+  const visibleAssignments = React.useMemo(
+    () => filterZuweisungen(jobAssignments, zuweisungFilter), [jobAssignments, zuweisungFilter]);
+  const fahrerFilterOptionen = FAHRER_FILTER.filter((f) => f !== 'sonstige' || fahrerCounts.sonstige > 0);
 
   async function resendDriverConfirmationNew(assignmentId: string) {
     try {
@@ -1744,15 +1778,11 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className={`w-full text-xs md:text-sm border-b px-3 py-2 ${envOk ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
-        {envOk ? '✅ Supabase ENV: konfiguriert' : '❌ Supabase Config fehlt'}
-        <span className="ml-2 hidden md:inline">URL: {SUPABASE_URL ? 'gesetzt' : 'leer'} | ANON: {SUPABASE_PUBLISHABLE_KEY ? 'gesetzt' : 'leer'}</span>
-      </div>
       <div className="container mx-auto py-4 md:py-8 px-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 md:mb-8 gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">Admin Dashboard</h1>
-            <p className="text-sm md:text-base text-gray-600">Fahrerdokumente verwalten</p>
+            <p className="text-sm md:text-base text-gray-600">Aufträge, Fahrer und Kommunikation verwalten</p>
           </div>
           <Button onClick={handleLogout} variant="outline" size="sm" className="w-full md:w-auto">
             <LogOut className="h-4 w-4 mr-2" />
@@ -1760,13 +1790,19 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
           </Button>
         </div>
 
+        <AdminBereichNav
+          bereich={bereich}
+          onChange={(b) => setParam('bereich', b, 'auftraege')}
+          hinweise={{ auftraege: jobCounts.aktiv, fahrer: fahrerCounts.wartend }}
+        />
+
         {/* Analytics Dashboard - NUR für Admin sichtbar */}
-        <div className="mb-8">
+        <div className={bereich === 'auswertung' ? 'mb-8' : 'hidden'}>
           <AdminAnalyticsDashboard />
         </div>
 
         {/* Job Requests Section */}
-        <Card className="mt-6 md:mt-8">
+        <Card className={bereich === 'auftraege' ? '' : 'hidden'}>
           <CardHeader>
             <div className="flex flex-col gap-4">
               <CardTitle className="text-lg md:text-xl">Eingegangene Fahreranfragen ({jobRequests.length})</CardTitle>
@@ -1778,15 +1814,6 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                   className="bg-green-600 hover:bg-green-700 flex-1 md:flex-none"
                 >
                   + Neuer Auftrag
-                </Button>
-                <Button 
-                  onClick={() => handleCompleteOldJobs(30)}
-                  size="sm"
-                  variant="outline"
-                  disabled={completingOldJobs}
-                  className="bg-green-50 hover:bg-green-100 text-green-700 border-green-300 hidden md:inline-flex"
-                >
-                  {completingOldJobs ? 'Wird abgeschlossen...' : 'Alte Aufträge abschließen (30 Tage)'}
                 </Button>
                 <Button 
                   onClick={loadJobRequests} 
@@ -1801,12 +1828,28 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
             </div>
           </CardHeader>
           <CardContent className="p-3 md:p-6">
+            <AdminFilterBar
+              name="Aufträge"
+              optionen={JOB_FILTER}
+              labels={JOB_FILTER_LABEL}
+              counts={jobCounts}
+              wert={jobFilter}
+              onWert={(v) => setParam('auftraege', v, 'aktiv')}
+              suche={jobSuche}
+              onSuche={(v) => setParam('auftragssuche', v, '')}
+              suchePlatzhalter="Kunde, Firma, Ort …"
+              treffer={visibleJobRequests.length}
+              gesamt={jobRequests.length}
+            />
             {jobRequests.length === 0 ? (
               <p className="text-gray-500 italic text-center py-4">Keine Anfragen vorhanden.</p>
             ) : (
               <div>
+                {visibleJobRequests.length === 0 && (
+                  <p className="text-gray-500 italic text-center py-4">Keine Aufträge für diesen Filter oder diese Suche. Unter „Alle“ stehen sämtliche Aufträge.</p>
+                )}
                 {/* Desktop Table View */}
-                <div className="hidden lg:block overflow-x-auto">
+                <div className={visibleJobRequests.length === 0 ? 'hidden' : 'hidden lg:block overflow-x-auto'}>
                   <Table>
                   <TableHeader>
                     <TableRow>
@@ -1820,7 +1863,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                     </TableRow>
                   </TableHeader>
                 <TableBody>
-                      {sortedJobRequests.flatMap((req) => [
+                      {visibleJobRequests.flatMap((req) => [
                       <TableRow key={req.id}>
                         <TableCell className="text-center">
                           <div className="flex items-center justify-center">
@@ -2151,7 +2194,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
 
                 {/* Mobile Card View */}
                 <div className="lg:hidden space-y-4">
-                  {sortedJobRequests.map((req) => {
+                  {visibleJobRequests.map((req) => {
                     const assignments = activeAssignmentsByJob.get(req.id) ?? [];
                     const a = assignments[0];
                     const isBeingProcessed = markingCompleted === req.id;
@@ -2449,37 +2492,12 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
           </CardContent>
         </Card>
 
-        <DriverContractInvites
-          refreshKey={fahrer}
-          onViewProfile={(driver) => { setAddressDialogDriver(driver); setAddressDialogOpen(true); }}
-        />
-
-        <TestDataCleanup />
-
-        {/* Registrierte Fahrer Section - jetzt unter Fahreranfragen */}
-        <Card className="mt-6 md:mt-8">
+        {/* Registrierte Fahrer Section */}
+        <Card className={bereich === 'fahrer' ? '' : 'hidden'}>
           <CardHeader>
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
               <CardTitle className="text-lg md:text-xl">Registrierte Fahrer ({fahrer.length})</CardTitle>
               <div className="flex gap-2 flex-wrap">
-                <Button 
-                  onClick={() => setNewsletterDialogOpen(true)}
-                  variant="default"
-                  size="sm"
-                  className="bg-blue-600 hover:bg-blue-700 flex-1 md:flex-none"
-                >
-                  <Mail className="h-4 w-4 mr-2" />
-                  Fahrer-Rundschreiben
-                </Button>
-                <Button 
-                  onClick={() => setCustomerNewsletterDialogOpen(true)}
-                  variant="default"
-                  size="sm"
-                  className="bg-green-600 hover:bg-green-700 flex-1 md:flex-none"
-                >
-                  <Mail className="h-4 w-4 mr-2" />
-                  Kunden-CSV-Newsletter
-                </Button>
                 <Button 
                   onClick={loadFahrerData} 
                   variant="outline" 
@@ -2493,12 +2511,28 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
             </div>
           </CardHeader>
           <CardContent className="p-4 md:p-6">
+            <AdminFilterBar
+              name="Fahrer"
+              optionen={fahrerFilterOptionen}
+              labels={FAHRER_FILTER_LABEL}
+              counts={fahrerCounts}
+              wert={fahrerFilter}
+              onWert={(v) => setParam('fahrer', v, 'alle')}
+              suche={fahrerSuche}
+              onSuche={(v) => setParam('fahrersuche', v, '')}
+              suchePlatzhalter="Name, Ort, PLZ, Führerscheinklasse …"
+              treffer={visibleFahrer.length}
+              gesamt={fahrer.length}
+            />
             {fahrer.length === 0 ? (
               <p className="text-gray-500 italic text-center py-4">Keine Fahrer registriert.</p>
             ) : (
               <div>
+                {visibleFahrer.length === 0 && (
+                  <p className="text-gray-500 italic text-center py-4">Keine Fahrer für diesen Filter oder diese Suche. Unter „Alle“ stehen sämtliche Fahrer.</p>
+                )}
                 {/* Desktop Table View - only show on very large screens */}
-                <div className="hidden xl:block overflow-x-auto">
+                <div className={visibleFahrer.length === 0 ? 'hidden' : 'hidden xl:block overflow-x-auto'}>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -2511,7 +2545,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {sortedFahrer.flatMap((f) => [
+                      {visibleFahrer.flatMap((f) => [
                         <TableRow key={f.id}>
                           <TableCell className="font-medium">
                             {f.vorname} {f.nachname}
@@ -2687,7 +2721,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
 
                 {/* Mobile & Tablet Card View - show on all screens except very large */}
                 <div className="xl:hidden space-y-3">
-                  {sortedFahrer.map((f) => (
+                  {visibleFahrer.map((f) => (
                     <Card key={f.id} className="shadow-sm border-gray-200">
                       <CardContent className="p-4">
                         <div className="space-y-3">
@@ -2867,6 +2901,69 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
             )}
           </CardContent>
         </Card>
+
+        {/* Fahrer: Vertragseinladungen als Unteransicht */}
+        <div className={bereich === 'fahrer' ? '' : 'hidden'}>
+          <DriverContractInvites
+            refreshKey={fahrer}
+            onViewProfile={(driver) => { setAddressDialogDriver(driver); setAddressDialogOpen(true); }}
+          />
+        </div>
+
+        {/* Kommunikation: Rundschreiben und Newsletter */}
+        <Card className={bereich === 'kommunikation' ? '' : 'hidden'}>
+          <CardHeader>
+            <CardTitle className="text-lg md:text-xl">Rundschreiben und Newsletter</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 md:p-6">
+            <div className="flex gap-2 flex-wrap">
+                <Button 
+                  onClick={() => setNewsletterDialogOpen(true)}
+                  variant="default"
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700 flex-1 md:flex-none"
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  Fahrer-Rundschreiben
+                </Button>
+                <Button 
+                  onClick={() => setCustomerNewsletterDialogOpen(true)}
+                  variant="default"
+                  size="sm"
+                  className="bg-green-600 hover:bg-green-700 flex-1 md:flex-none"
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  Kunden-CSV-Newsletter
+                </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* System: Technikstatus, alte Aufträge, Testdaten */}
+        <div className={bereich === 'system' ? 'space-y-6' : 'hidden'}>
+      <div className={`w-full text-xs md:text-sm border rounded-md px-3 py-2 ${envOk ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+        {envOk ? '✅ Supabase ENV: konfiguriert' : '❌ Supabase Config fehlt'}
+        <span className="ml-2 hidden md:inline">URL: {SUPABASE_URL ? 'gesetzt' : 'leer'} | ANON: {SUPABASE_PUBLISHABLE_KEY ? 'gesetzt' : 'leer'}</span>
+      </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg md:text-xl">Alte Aufträge abschließen</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 md:p-6">
+              <p className="text-sm text-muted-foreground md:hidden">Diese Funktion steht wie bisher nur auf einem großen Bildschirm zur Verfügung.</p>
+                <Button 
+                  onClick={() => handleCompleteOldJobs(30)}
+                  size="sm"
+                  variant="outline"
+                  disabled={completingOldJobs}
+                  className="bg-green-50 hover:bg-green-100 text-green-700 border-green-300 hidden md:inline-flex"
+                >
+                  {completingOldJobs ? 'Wird abgeschlossen...' : 'Alte Aufträge abschließen (30 Tage)'}
+                </Button>
+            </CardContent>
+          </Card>
+          <TestDataCleanup />
+        </div>
       </div>
 
       {/* Preview Dialog */}
@@ -2904,7 +3001,8 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
       />
 
       {/* Job Assignments Section */}
-      <Card className="mt-6 md:mt-8">
+      <div className={bereich === 'auftraege' ? 'container mx-auto px-4 pb-8' : 'hidden'}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg md:text-xl">
             <Users className="h-5 w-5" />
@@ -2912,13 +3010,26 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
           </CardTitle>
         </CardHeader>
         <CardContent className="p-3 md:p-6">
+          <AdminFilterBar
+            name="Zuweisungen"
+            optionen={ZUWEISUNG_FILTER}
+            labels={ZUWEISUNG_FILTER_LABEL}
+            counts={zuweisungCounts}
+            wert={zuweisungFilter}
+            onWert={(v) => setParam('zuweisungen', v, 'aktiv')}
+            treffer={visibleAssignments.length}
+            gesamt={jobAssignments.length}
+          />
+          {jobAssignments.length > 0 && visibleAssignments.length === 0 && (
+            <p className="text-muted-foreground text-center py-4">Keine aktiven Zuweisungen. Unter „Alle“ stehen auch stornierte und erledigte.</p>
+          )}
           {jobAssignments.length === 0 ? (
             <p className="text-muted-foreground text-center py-8">
               Keine Zuweisungen vorhanden.
             </p>
           ) : (
             <div className="space-y-3 md:space-y-4">
-              {jobAssignments.map((assignment) => (
+              {visibleAssignments.map((assignment) => (
                 <div key={assignment.id} className="border rounded-lg p-3 md:p-4 space-y-3">
                   <div className="flex flex-col md:flex-row justify-between md:items-start gap-2">
                     <div className="flex-1">
@@ -3037,9 +3148,12 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
           )}
         </CardContent>
       </Card>
+      </div>
 
       {/* Email Log View */}
-      <EmailLogView />
+      <div className={bereich === 'kommunikation' ? 'container mx-auto px-4 pb-8' : 'hidden'}>
+        <EmailLogView />
+      </div>
 
       {/* Create Job Dialog */}
       <CreateJobDialog
