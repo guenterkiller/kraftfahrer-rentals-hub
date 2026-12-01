@@ -9,6 +9,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AdminBereichNav } from "@/components/admin/AdminBereichNav";
 import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
+import { AddDriverDialog } from "@/components/admin/AddDriverDialog";
 import {
   parseBereich, parseJobFilter, parseFahrerFilter, parseZuweisungFilter,
   filterJobs, filterFahrer, filterZuweisungen, countJobs, countFahrer, countZuweisungen,
@@ -167,6 +168,7 @@ const Admin = () => {
   const [selectedAssignment, setSelectedAssignment] = useState<any>(null);
   const [contactDataDialogOpen, setContactDataDialogOpen] = useState(false);
   const [addressDialogOpen, setAddressDialogOpen] = useState(false);
+  const [addDriverOpen, setAddDriverOpen] = useState(false);
   const [addressDialogDriver, setAddressDialogDriver] = useState<DriverAddressDriver | null>(null);
   const [selectedContactJobId, setSelectedContactJobId] = useState<string>("");
   const [createJobDialogOpen, setCreateJobDialogOpen] = useState(false);
@@ -2514,6 +2516,13 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
               <CardTitle className="text-lg md:text-xl">Registrierte Fahrer ({fahrer.length})</CardTitle>
               <div className="flex gap-2 flex-wrap">
+                <Button
+                  onClick={() => setAddDriverOpen(true)}
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700 text-white flex-1 md:flex-none"
+                >
+                  + Neuen Fahrer hinzufügen
+                </Button>
                 <Button 
                   onClick={loadFahrerData} 
                   variant="outline" 
@@ -3179,6 +3188,12 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
       />
 
       {/* Driver Address Dialog */}
+      <AddDriverDialog
+        open={addDriverOpen}
+        onClose={() => setAddDriverOpen(false)}
+        onCreated={() => loadFahrerData()}
+      />
+
       <DriverAddressDialog
         open={addressDialogOpen}
         onClose={() => setAddressDialogOpen(false)}

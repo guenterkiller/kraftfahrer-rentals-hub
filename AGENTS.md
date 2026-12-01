@@ -26,4 +26,3 @@
 - Event tariff (`tarif_type='event'`) comes only from the four exact event labels: no overtime/surcharges, forced client accommodation, server-forced 25 %, binding acceptance only with fully computed pay (`bindingAcceptanceAllowed`). Why: other tariffs unchanged.
 - supabase/functions has its own AGENTS.md; read it before changing files there.
 - `src/lib/driverOfferRemuneration.ts` mirrors `_shared/driver-offer-remuneration.ts` (tested). Why: preview = stored v3.
-

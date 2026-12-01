@@ -24,6 +24,9 @@ verify_jwt = true
 [functions.admin-create-job]
 verify_jwt = true
 
+[functions.admin-create-driver]
+verify_jwt = true
+
 [functions.admin-data-fetch]
 verify_jwt = true
 
