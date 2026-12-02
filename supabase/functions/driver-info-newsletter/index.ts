@@ -79,8 +79,8 @@ function renderHtml(vorname: string, unsubscribeUrl: string): string {
 
     <p><strong>Hinweis zur Vergütung und zum Vermittlungsanteil:</strong></p>
     <p>Jeder Einsatz wird Ihnen vorab einzeln angeboten. Die konkrete Vergütung und der Vermittlungsanteil ergeben sich aus dem jeweiligen Auftragsangebot vor Einsatzbeginn.</p>
-    <p>Für Standardeinsätze beträgt der Vermittlungsanteil der Fahrerexpress-Agentur <strong>20 %</strong> des mit dem Auftraggeber vereinbarten Netto-Einsatzpreises ohne An- und Abfahrt.</p>
-    <p>Für ausdrücklich als Sonderauftrag vereinbarte Einsätze beträgt der Vermittlungsanteil <strong>25 %</strong>.</p>
+    <p>Bei Tarifen mit einem Netto-Tarifpreis unter 450,00 € je Tarifeinheit (z. B. Einsatztag) beträgt der Vermittlungsanteil der Fahrerexpress-Agentur <strong>20 %</strong> des mit dem Auftraggeber vereinbarten Netto-Einsatzpreises ohne An- und Abfahrt.</p>
+    <p>Bei Tarifen ab 450,00 € netto je Tarifeinheit (Einsatztag oder Woche) sowie für ausdrücklich als Sonderauftrag vereinbarte Einsätze beträgt der Vermittlungsanteil <strong>25 %</strong>.</p>
     <p>Der Vermittlungsanteil wird vom vereinbarten Netto-Auftragswert der reinen Fahrerdienstleistung abgezogen. Der Fahrer stellt Fahrerexpress seine Rechnung bereits nach Abzug dieses Vermittlungsanteils – der Anteil wird also nicht nachträglich von einer vollen Fahrerrechnung einbehalten. Ausschließlich die vereinbarten An- und Abfahrtskosten sind provisionsfrei.</p>
     <p>Sie entscheiden bei jedem Angebot frei, ob Sie den Einsatz übernehmen möchten oder nicht.</p>
 

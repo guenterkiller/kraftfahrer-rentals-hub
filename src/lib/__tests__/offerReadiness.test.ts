@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { agreementNote, agreementErrors } from '../offerReadiness';
 import { buildDriverOfferView } from '../driverOfferRemuneration';
 
-const job = { tarif_type: 'fernfahrer', einsatzort: 'TEST Hafenstraße 12, Tor 3, 12345 Musterstadt' };
+// Bestandsauftrag vor dem Stichtag 02.12.2026 (20 %).
+const job = { tarif_type: 'fernfahrer', created_at: '2026-11-10T08:00:00Z', einsatzort: 'TEST Hafenstraße 12, Tor 3, 12345 Musterstadt' };
 const assignment = (o: Record<string, unknown> = {}, evidence: Record<string, unknown> = {}) => ({
   rate_type: 'daily', rate_value: 450, start_date: '2026-11-16T00:00:00Z', end_date: '2026-11-23T00:00:00Z',
   admin_note: agreementNote('TEST', { rate: 450, unit: 'daily', units: 6, place: job.einsatzort, remunerationConfirmed: true, placeConfirmed: true, ...evidence }), ...o,

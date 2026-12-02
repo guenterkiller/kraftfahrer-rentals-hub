@@ -1,9 +1,9 @@
 import { germanHolidays } from "./germanHolidays";
+import { commissionPctForTarif, splitCommission } from "./driverOfferCommission";
 
 const DAY_MS = 86_400_000;
 const CE_WEEKLY_RATE = 1645;
 const CE_REMAINING_DAY_RATE = 329;
-const CE_COMMISSION_PCT = 20;
 
 const isoDate = (value: string): Date | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -53,6 +53,7 @@ export interface CeAssignmentCalculation {
   rateValue: number;
   paidUnits: number;
   grossCents: number;
+  commissionPct: number;
   commissionCents: number;
   totalNetCents: number;
   weeklyNetCents: number;
@@ -61,9 +62,10 @@ export interface CeAssignmentCalculation {
 
 /**
  * CE-Fahrerhonorar aus der vorhandenen Vergütungsgrundlage; Provision genau einmal.
- * Volle Mo–Fr-Wochen: 1.645 € vor 20 %. Restzeiträume: 329 € je regulärem Tag vor 20 %.
+ * Volle Mo–Fr-Wochen: 1.645 € je Woche (Tarifposition ab 450 € → 25 %). Restzeiträume: 329 € je regulärem Tag (unter 450 € → 20 %).
+ * Vor dem Stichtag eingegangene Aufträge (jobCreatedAt) bleiben bei 20 %.
  */
-export function calculateCeAssignmentRemuneration(startDate: string, endDate: string): CeAssignmentCalculation | null {
+export function calculateCeAssignmentRemuneration(startDate: string, endDate: string, jobCreatedAt?: unknown): CeAssignmentCalculation | null {
   const regularDays = countRegularMondayFridayDays(startDate, endDate);
   if (regularDays === null || regularDays === 0) return null;
 
@@ -72,7 +74,9 @@ export function calculateCeAssignmentRemuneration(startDate: string, endDate: st
   const rateValue = fullWeeks > 0 ? CE_WEEKLY_RATE : CE_REMAINING_DAY_RATE;
   const paidUnits = fullWeeks > 0 ? fullWeeks : regularDays;
   const grossCents = Math.round(rateValue * 100) * paidUnits;
-  const commissionCents = Math.round(grossCents * CE_COMMISSION_PCT / 100);
+  const pctFor = (rate: number) => commissionPctForTarif("lkw_ce_woche", rate, jobCreatedAt) ?? 20;
+  const commissionPct = pctFor(rateValue);
+  const { driverCents, commissionCents } = splitCommission(grossCents, commissionPct);
 
   return {
     regularDays,
@@ -80,10 +84,11 @@ export function calculateCeAssignmentRemuneration(startDate: string, endDate: st
     rateValue,
     paidUnits,
     grossCents,
+    commissionPct,
     commissionCents,
-    totalNetCents: grossCents - commissionCents,
-    weeklyNetCents: Math.round(CE_WEEKLY_RATE * 100 * (100 - CE_COMMISSION_PCT) / 100),
-    dailyNetCents: Math.round(CE_REMAINING_DAY_RATE * 100 * (100 - CE_COMMISSION_PCT) / 100),
+    totalNetCents: driverCents,
+    weeklyNetCents: splitCommission(CE_WEEKLY_RATE * 100, pctFor(CE_WEEKLY_RATE)).driverCents,
+    dailyNetCents: splitCommission(CE_REMAINING_DAY_RATE * 100, pctFor(CE_REMAINING_DAY_RATE)).driverCents,
   };
 }
 

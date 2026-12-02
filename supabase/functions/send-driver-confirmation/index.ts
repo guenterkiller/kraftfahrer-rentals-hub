@@ -57,7 +57,7 @@ serve(async (req) => {
         id, job_id, driver_id, status,
         rate_type, rate_value, start_date, end_date, admin_note, commission_pct, times_entered,
         job_requests:job_id (
-          id, status, customer_name, company, customer_phone, customer_email,
+          id, created_at, status, customer_name, company, customer_phone, customer_email,
           einsatzort, fahrzeugtyp, besonderheiten, nachricht, fuehrerscheinklasse, maschinenbedienung,
           zeitraum, tarif_type, tarif_label, tarif_netto, tarif_unit, tarif_mehrstunde_netto,
           tarif_needs_review, kosten_uebersicht, unterkunft_option, unterkunft_obergrenze, weekend_days, holiday_days,

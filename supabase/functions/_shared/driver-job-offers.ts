@@ -5,7 +5,7 @@ import { selectOfferableJobs, MAX_INVITES } from "./driver-job-matching.ts";
 import { isDriverActive, isJobReleased } from "./job-release.ts";
 import { MEDIATION_CONTRACT_VERSION } from "./driver-mediation-contract.ts";
 import { interpretSendResult } from "./mail-delivery.ts";
-import { commissionPctForTarif } from "./driver-offer-remuneration.ts";
+import { commissionPctForTarif, splitCommission } from "./driver-offer-remuneration.ts";
 import { renderDriverCompensationBox } from "./short-offer.ts";
 import { altbestandWochenendeOhneBuchung, formatEuro } from "./kosten-uebersicht.ts";
 
@@ -42,12 +42,19 @@ function driverPositionLabel(label: string): string {
  * Fahrer-Nettovergütung für das erste (unverbindliche) Auftragsangebot.
  * Vereinbarte Formel (Vermittlungsvertrag § 3 Abs. 2, bisherige Angebotsberechnung `remuneration()` in binding-offer.ts):
  * Bezugsgröße = serverseitig gespeicherte Vorkalkulation der reinen Fahrleistung (job_requests.kosten_uebersicht.netto,
- * nur Tarif-/Zuschlagspositionen, ohne An-/Abfahrt und Unterkunft); Provision genau einmal nach Tarifart
- * (commissionPctForTarif: 20 %/25 %); Fahrer-Netto = Bezugsgröße − Provision. Kein Betrag ohne vollständige Daten.
+ * nur Tarif-/Zuschlagspositionen, ohne An-/Abfahrt und Unterkunft); Provision genau einmal je Tarifposition
+ * (commissionPctForTarif: Tarifpreis je Einheit ab 450,00 € netto 25 %, darunter 20 %; Zuschlagspositionen folgen ihrem Grundtagessatz;
+ * vor dem Stichtag eingegangene Aufträge unverändert). Fahreranteil je Satz zuerst centgenau gerundet, Fahrerexpress-Anteil = Rest.
+ * Kein Betrag ohne vollständige Daten.
  */
+function positionUnitPrice(label: unknown): number | null {
+  const m = String(label ?? "").match(/([\d.]+,\d{2})\s?€/);
+  return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) : null;
+}
+
 export function interestRemuneration(job: Any): InterestRemuneration {
   const reasons: string[] = [];
-  const pct = commissionPctForTarif(job?.tarif_type);
+  const pct = commissionPctForTarif(job?.tarif_type, job?.tarif_netto, job?.created_at);
   if (pct === null) reasons.push(`job_requests.tarif_type=${JSON.stringify(job?.tarif_type ?? null)}: keine Provisionsregel (commissionPctForTarif) – Tarifart fehlt oder ist unbekannt`);
   if (job?.tarif_needs_review) reasons.push("job_requests.tarif_needs_review=true: Tarifzuordnung noch zu prüfen");
   const costs = job?.kosten_uebersicht;
@@ -62,16 +69,25 @@ export function interestRemuneration(job: Any): InterestRemuneration {
   if (reasons.length > 0 || pct === null) return { ok: false, reasons };
 
   const serviceCents = Math.round(costs.netto * 100);
-  const driverNetCents = serviceCents - Math.round(serviceCents * pct / 100);
+  const positionPct: number[] = positions.map((p: Any) =>
+    commissionPctForTarif(job?.tarif_type, positionUnitPrice(p.label) ?? job?.tarif_netto, job?.created_at) ?? pct);
+  const grossByPct = new Map<number, number>();
+  positions.forEach((p: Any, i: number) => grossByPct.set(positionPct[i], (grossByPct.get(positionPct[i]) ?? 0) + Math.round(p.betrag * 100)));
+  const rates = [...grossByPct.keys()].sort((x, y) => y - x);
+  if (rates.length > 1 && [...grossByPct.values()].reduce((sum, cents) => sum + cents, 0) !== serviceCents) {
+    return { ok: false, reasons: ["job_requests.kosten_uebersicht: Positionssumme weicht centgenau vom Nettowert ab – Fahreranteil nicht eindeutig"] };
+  }
+  const driverNetCents = rates.length === 1
+    ? splitCommission(serviceCents, rates[0]).driverCents
+    : rates.reduce((sum, rate) => sum + splitCommission(grossByPct.get(rate) ?? 0, rate).driverCents, 0);
+  const commissionCents = serviceCents - driverNetCents;
   const net = (cents: number) => formatEuro(cents / 100);
-  const billing = positions.map((p: Any) => {
-    const cents = Math.round(p.betrag * 100);
-    return `${driverPositionLabel(p.label)}: ${net(cents - Math.round(cents * pct / 100))} netto`;
-  });
+  const billing = positions.map((p: Any, i: number) =>
+    `${driverPositionLabel(p.label)}: ${net(splitCommission(Math.round(p.betrag * 100), positionPct[i]).driverCents)} netto`);
   const rate = Number(job?.tarif_netto);
   if (Number.isFinite(rate) && rate > 0 && String(job?.tarif_unit ?? "").trim()) {
     const rateCents = Math.round(rate * 100);
-    billing.push(`Grundsatz: ${net(rateCents - Math.round(rateCents * pct / 100))} netto ${String(job.tarif_unit).trim()}`);
+    billing.push(`Grundsatz: ${net(splitCommission(rateCents, pct).driverCents)} netto ${String(job.tarif_unit).trim()}`);
   }
   const lines: [string, string][] = [
     ["Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)", net(driverNetCents)],
@@ -83,6 +99,8 @@ export function interestRemuneration(job: Any): InterestRemuneration {
     lines.push(["Fahrerhonorar netto vor Provision", `${formatEuro(rate)} je ${single[2].startsWith("Woche") ? "Woche" : "Einsatztag"} × ${single[1]} = ${net(serviceCents)}`]);
   }
   lines.push(
+    ["Nettoauftragswert der Fahrleistung (Kundentarif netto, ohne An-/Abfahrt)", net(serviceCents)],
+    ["Vermittlungsprovision", `${rates.length === 1 ? `${rates[0]} %` : `${rates.map((rate) => `${rate} %`).join(" / ")} je Tarifposition`} = ${net(commissionCents)} netto`],
     ["Einsatzzeitraum", String(job?.zeitraum ?? "").replace(/\s*Tag\(e\)\s*$/i, "").trim()],
     ["Führerscheinklasse", String(job?.fuehrerscheinklasse ?? "")],
     ["Fahrzeugart", String(job?.fahrzeugtyp ?? "")],

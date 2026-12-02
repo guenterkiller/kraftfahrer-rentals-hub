@@ -51,7 +51,7 @@ const FAHRERINFORMATIONEN_V1: DriverNewsletterTemplate = {
           type: 'list',
           items: [
             'Sie sind <strong>selbstständiger Fahrer / selbstständiger Unternehmer</strong>. Es besteht kein Arbeitsverhältnis und keine Arbeitnehmerüberlassung.',
-            '<strong>Vermittlungsanteil:</strong> Bei Standardaufträgen beträgt der Vermittlungsanteil 20 % der vereinbarten Netto-Vergütung für die Fahrerdienstleistung. Bei ausdrücklich als Sonderauftrag vereinbarten Aufträgen beträgt er 25 %. Maßgeblich ist immer das konkrete Auftragsangebot vor Einsatzbeginn.',
+            '<strong>Vermittlungsanteil:</strong> Bei Tarifen mit einem Netto-Tarifpreis unter 450,00 € je Tarifeinheit (z. B. Einsatztag) beträgt der Vermittlungsanteil 20 % der vereinbarten Netto-Vergütung für die Fahrerdienstleistung. Bei Tarifen ab 450,00 € netto je Tarifeinheit (Einsatztag oder Woche) sowie bei ausdrücklich als Sonderauftrag vereinbarten Aufträgen beträgt er 25 %. Maßgeblich ist immer das konkrete Auftragsangebot vor Einsatzbeginn.',
             'Der Vermittlungsanteil bezieht sich ausschließlich auf die reine Fahrerdienstleistung. <strong>Ausschließlich die vereinbarten An- und Abfahrtskosten sind provisionsfrei</strong>.',
             'Ihre <strong>Rechnung</strong> stellen Sie an Fahrerexpress – bereits <strong>nach Abzug</strong> des Vermittlungsanteils.',
             'Keine Direktabrechnung mit Auftraggebern. Keine Preisabsprachen mit Auftraggebern.',

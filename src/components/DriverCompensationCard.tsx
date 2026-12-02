@@ -20,6 +20,16 @@ export function DriverCompensationCard({ compensation }: { compensation: DriverC
           <strong>{compensation.unitNet}</strong> {compensation.unitNetLabel}
         </p>
       )}
+      {compensation.orderNet && compensation.commissionLabel && compensation.commissionAmount && (
+        <dl data-testid="driver-compensation-split" className="mt-3 grid grid-cols-1 gap-y-1 text-sm text-foreground md:grid-cols-3 md:gap-x-4">
+          <dt className="font-medium md:col-span-2">Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt)</dt>
+          <dd>{compensation.orderNet}</dd>
+          <dt className="font-medium md:col-span-2">Fahrerexpress-Anteil {compensation.commissionLabel}</dt>
+          <dd>− {compensation.commissionAmount}</dd>
+          <dt className="font-medium md:col-span-2">Ihr Netto-Fahreranteil{compensation.driverSharePct ? ` (${compensation.driverSharePct} %)` : ""}</dt>
+          <dd className="font-semibold">{compensation.totalNet}</dd>
+        </dl>
+      )}
       <dl className="mt-4 grid grid-cols-1 gap-y-2 border-t border-border pt-4 text-sm text-foreground md:grid-cols-3 md:gap-x-4">
         {details.filter(([, value]) => value).map(([label, value]) => (
           <div key={label} className="contents">

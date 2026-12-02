@@ -17,12 +17,35 @@ export function driverSurchargeText(tarifType: unknown): string {
   return 'Samstag 25 %, Sonn- und Feiertag 50 %';
 }
 
-export function commissionPctForTarif(tarifType: unknown): 20 | 25 | null {
-  switch (String(tarifType ?? '')) {
-    case 'lkw_ce': case 'lkw_ce_woche': case 'fernfahrer': return 20;
+/** Aufträge, die vor diesem Zeitpunkt eingegangen sind (job_requests.created_at), behalten die bisherige Zuordnung nach Tarifart. */
+export const COMMISSION_THRESHOLD_FROM = '2026-12-02T11:00:00Z';
+/** Kunden-Nettotarifpreis je Tarifeinheit (Einsatztag, Woche, Stunde), ab dem einschließlich 25 % statt 20 % gelten. */
+export const COMMISSION_THRESHOLD_CENTS = 45000;
+const STANDARD_UNIT_PRICE: Record<string, number> = { lkw_ce: 349, lkw_ce_woche: 1645, fernfahrer: 450 };
+
+/**
+ * Provisionssatz je Tarifposition. Unbekannte Tarifart → null (nie geraten). Sondertarife (Baumaschine/Event/Überführung) immer 25 %.
+ * Übrige Tarife: Tarifpreis netto je Einheit ab 450,00 € → 25 %, darunter 20 %; ohne Einzelpreis zählt der Standardpreis der Tarifart.
+ * Vor COMMISSION_THRESHOLD_FROM eingegangene Aufträge bleiben bei 20 % (keine rückwirkende Änderung).
+ */
+export function commissionPctForTarif(tarifType: unknown, unitPriceNet?: unknown, jobCreatedAt?: unknown): 20 | 25 | null {
+  const key = String(tarifType ?? '');
+  switch (key) {
+    case 'lkw_ce': case 'lkw_ce_woche': case 'fernfahrer': break;
     case 'baumaschine': case 'event': case 'ueberfuehrung': case 'Überführung': return 25;
     default: return null;
   }
+  const created = typeof jobCreatedAt === 'string' ? Date.parse(jobCreatedAt) : NaN;
+  if (Number.isFinite(created) && created < Date.parse(COMMISSION_THRESHOLD_FROM)) return 20;
+  const price = Number(unitPriceNet);
+  const cents = Math.round((Number.isFinite(price) && price > 0 ? price : STANDARD_UNIT_PRICE[key]) * 100);
+  return cents >= COMMISSION_THRESHOLD_CENTS ? 25 : 20;
+}
+
+/** Fahreranteil zuerst kaufmännisch auf Cent runden; der Fahrerexpress-Anteil ist der Rest, die Summe stimmt immer centgenau. */
+export function splitCommission(grossCents: number, pct: number): { driverCents: number; commissionCents: number } {
+  const driverCents = Math.round(grossCents * (100 - pct) / 100);
+  return { driverCents, commissionCents: grossCents - driverCents };
 }
 
 const day = (v: unknown) => typeof v === 'string' && !isNaN(Date.parse(v)) ? v.slice(0, 10) : '';
@@ -127,7 +150,7 @@ export function fernverkehrRateOnCeTarif(job: Data, assignment: Data): boolean {
 export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferView {
   const rate = Number(assignment?.rate_value);
   const rateCents = Number.isFinite(rate) && rate > 0 ? Math.round(rate * 100) : null;
-  const pct = commissionPctForTarif(job?.tarif_type);
+  const pct = commissionPctForTarif(job?.tarif_type, assignment?.rate_value, job?.created_at);
   const units = paidUnits(job, assignment);
   const agreed = readAgreement(assignment);
   const missing: string[] = [];
@@ -142,7 +165,7 @@ export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferVi
 
   const complete = missing.length === 0 && rateCents !== null && units !== null && pct !== null;
   const feeCents = complete && rateCents !== null && units ? Math.round(rateCents * units.units) : null;
-  const commissionCents = feeCents !== null && pct !== null ? Math.round(feeCents * pct / 100) : null;
+  const commissionCents = feeCents !== null && pct !== null ? splitCommission(feeCents, pct).commissionCents : null;
   const none = 'Nicht bestimmt – keine Zahl angegeben';
   const lines: [string, string][] = [
     ['Vergütete Einheiten', complete ? `${units?.units} ${units?.label} (${agreed ? 'aus ausdrücklich gespeicherten vergüteten Einheiten' : 'aus dem vereinbarten Zeitraum'}${!agreed && job?.tarif_type === 'fernfahrer' && assignment?.rate_type === 'daily' && hasWeekend(assignment) ? '; enthaltene Samstage/Sonntage sind als vergütete Fernverkehrs-Einsatztage angesetzt – nur so versenden, wenn vereinbart, sonst Zeitraum anpassen' : ''})` : 'Nicht eindeutig bestimmt'],

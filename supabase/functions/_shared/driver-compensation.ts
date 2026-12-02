@@ -10,6 +10,11 @@ export type DriverCompensation = {
   vehicle: string;
   activity: string;
   place: string;
+  /** Aufschlüsselung nur, wenn Auftragswert − Fahrerexpress-Anteil centgenau die gespeicherte Nettovergütung ergibt. */
+  orderNet: string | null;
+  commissionLabel: string | null;
+  commissionAmount: string | null;
+  driverSharePct: number | null;
 };
 
 type Line = [string, string];
@@ -44,6 +49,14 @@ export function getDriverCompensation(lines: Line[], bindingAllowed: boolean): D
   const mondayFriday = /Montag[–-]Freitag/.test(unitsLine);
   const fiveBillableDays = /je 5 (abrechenbare|abrechenbaren) Tage/.test(unitsLine);
 
+  const clean = (value: string) => value.replace(/\u00a0/g, " ").trim();
+  const orderRaw = clean(pick(lines, "Nettoauftragswert") || rateLine.match(/=\s*(-?[\d.]+,\d{2}\s?€)$/)?.[1] || "");
+  const commissionMatch = clean(pick(lines, "Vermittlungsprovision")).match(/^(\d+ %(?: \/ \d+ %)* ?(?:je Tarifposition)?) = ([\d.]+,\d{2}\s?€) netto$/);
+  const orderCents = EURO_AMOUNT.test(orderRaw) ? euroCents(orderRaw) : null;
+  const commissionCents = commissionMatch ? euroCents(commissionMatch[2]) : null;
+  const split = orderCents !== null && commissionCents !== null && totalCents !== null && orderCents - commissionCents === totalCents;
+  const singlePct = split ? commissionMatch?.[1].trim().match(/^(\d+) %$/)?.[1] : undefined;
+
   let billing: string | null = null;
   let unitNetLabel: string | null = null;
   if (Number.isFinite(units) && units > 0 && unit === "Woche") {
@@ -70,5 +83,9 @@ export function getDriverCompensation(lines: Line[], bindingAllowed: boolean): D
     vehicle: pick(lines, "Fahrzeugart"),
     activity: pick(lines, "Einsatzbeschreibung"),
     place: pick(lines, "Einsatzort / Treffpunkt"),
+    orderNet: split ? orderRaw : null,
+    commissionLabel: split ? commissionMatch![1].trim() : null,
+    commissionAmount: split ? clean(commissionMatch![2]) : null,
+    driverSharePct: singlePct ? 100 - Number(singlePct) : null,
   };
 }

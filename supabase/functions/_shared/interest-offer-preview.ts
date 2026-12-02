@@ -1,5 +1,5 @@
 // Daten der unverbindlichen Interessen-Seite: gleiche Vergütung wie in der ersten Angebotsmail,
-// aber weder Kundenidentität noch Kundenpreis oder Vermittlungsprovision in der Serverantwort.
+// ohne Kundenidentität. Netto-Auftragswert und Fahrerexpress-Anteil sind für die Vergütungsbox des Fahrers enthalten.
 import { interestRemuneration } from "./driver-job-offers.ts";
 import { driverSurchargeText } from "./driver-offer-remuneration.ts";
 import { tarifOhneZuschlaege } from "./kosten-uebersicht.ts";

@@ -36,8 +36,28 @@ describe("Vergütungsbox aus gespeicherter Angebotskopie", () => {
       activity: "TEST Abrollkipper mit oder ohne Anhänger",
       place: "TEST Hafenstraße 12, 66333 Völklingen",
     });
-    expect(JSON.stringify(result)).not.toMatch(/1\.645|7\.000|20 %|Kundenpreis|Provision/);
+    // Aufschlüsselung ausschließlich aus den gespeicherten Zeilen; Tarifzeile mit Kundenpreis wird nie übernommen.
+    expect(result).toMatchObject({ orderNet: "7.000,00 €", commissionLabel: "20 %", commissionAmount: "1.400,00 €", driverSharePct: 80 });
+    expect(JSON.stringify(result)).not.toMatch(/1\.645|Kundenpreis/);
     expect(result?.totalNet).not.toBe("1.316,00 €");
+  });
+
+  it("neuer Fernfahrer-Auftrag: 23.010,60 € Auftragswert, Fahrerexpress-Anteil 25 % = 5.752,65 €, Fahreranteil 17.257,95 € (75 %)", () => {
+    const result = getDriverCompensation([
+      ["Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)", "17.257,95 €"],
+      ["Nettoauftragswert der Fahrleistung (Kundentarif netto, ohne An-/Abfahrt)", "23.010,60 €"],
+      ["Vermittlungsprovision", "25 % = 5.752,65 € netto"],
+    ], true);
+    expect(result).toMatchObject({ totalNet: "17.257,95 €", orderNet: "23.010,60 €", commissionLabel: "25 %", commissionAmount: "5.752,65 €", driverSharePct: 75 });
+  });
+
+  it("nicht centgenau aufgehende gespeicherte Zeilen erzeugen keine Aufschlüsselung", () => {
+    const result = getDriverCompensation([
+      ["Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)", "17.257,95 €"],
+      ["Nettoauftragswert der Fahrleistung (Kundentarif netto, ohne An-/Abfahrt)", "23.010,60 €"],
+      ["Vermittlungsprovision", "25 % = 5.752,66 € netto"],
+    ], true);
+    expect(result).toMatchObject({ totalNet: "17.257,95 €", orderNet: null, commissionLabel: null, commissionAmount: null, driverSharePct: null });
   });
 
   it("fehlende oder nicht freigegebene Vergütung erzeugt keine Box", () => {

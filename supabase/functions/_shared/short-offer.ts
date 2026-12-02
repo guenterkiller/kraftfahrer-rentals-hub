@@ -1,5 +1,5 @@
 // Kurze Fahrer-Angebotsmail (Standard für alle neuen verbindlichen Angebote).
-// Liest nur Zeilen der unveränderlichen Angebotskopie; einziger Preis = gespeicherte Nettovergütung nach Provision.
+// Liest nur Zeilen der unveränderlichen Angebotskopie; die Vergütungsbox weist Netto-Auftragswert, Fahrerexpress-Anteil und Fahreranteil aus, nichts wird neu berechnet.
 // Gemeinsam genutzt von send-driver-confirmation (Angebotsmail) und respond-invite (Annahmebestätigung).
 // Filterregeln identisch zu src/lib/driverAcceptanceNet.ts (Annahmeseite).
 import { escapeOffer } from './binding-offer.ts';
@@ -52,11 +52,12 @@ export function renderDriverCompensationBox(lines: [string, string][], bindingAl
     <p class="body-text" style="margin:0;font-size:28px;line-height:1.2;color:#14532d;font-weight:800;">${escapeOffer(c.totalNet)}</p>
     <p class="body-text" style="margin:3px 0 8px 0;font-size:14px;line-height:1.5;color:#166534;font-weight:600;">${bindingAssignment ? 'voraussichtliches Nettohonorar für den geplanten Gesamteinsatz' : 'netto für den Gesamteinsatz'}</p>
     ${c.unitNet && c.unitNetLabel ? `<p class="body-text" style="margin:0 0 12px 0;font-size:16px;line-height:1.5;color:#14532d;"><strong>${escapeOffer(c.unitNet)}</strong> ${escapeOffer(c.unitNetLabel)}</p>` : ''}
+    ${c.orderNet && c.commissionLabel && c.commissionAmount ? `${row('Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt)', c.orderNet)}${row(`Fahrerexpress-Anteil ${c.commissionLabel}`, `− ${c.commissionAmount}`)}${row(`Ihr Netto-Fahreranteil${c.driverSharePct ? ` (${c.driverSharePct} %)` : ''}`, c.totalNet)}` : ''}
     ${row(bindingAssignment ? 'Berechnungsgrundlage' : 'Abrechnung', billing)}
     ${row('Einsatzzeitraum', c.period)}
     ${row('Führerschein', c.license)}
     ${row('Fahrzeugart', c.vehicle)}
     ${row('Tätigkeit', c.activity)}
     ${row('Einsatzort / Treffpunkt', c.place)}
-  </td></tr></table>${bindingAssignment ? `<p data-testid="driver-compensation-forecast-note" class="body-text" style="margin:-4px 0 16px 0;padding:10px 12px;font-size:13px;line-height:1.55;color:#1f2937;background-color:#f8fafc;border-left:4px solid #16a34a;"><strong>Hinweis zur Vergütung:</strong> Der ausgewiesene Gesamtbetrag ist eine Prognose für die vollständige Durchführung des vorgesehenen Einsatzes. Die endgültige Vergütung richtet sich nach den tatsächlich erbrachten sowie den nach den vertraglichen und gesetzlichen Regelungen vergütungspflichtigen Leistungen. Bei einer Änderung oder vorzeitigen Beendigung des Einsatzes erfolgt die Abrechnung nach den geltenden Vereinbarungen.</p>` : ''}`;
+  </td></tr></table>${bindingAssignment ? `<p data-testid="driver-compensation-forecast-note" class="body-text" style="margin:-4px 0 16px 0;padding:10px 12px;font-size:13px;line-height:1.55;color:#1f2937;background-color:#f8fafc;border-left:4px solid #16a34a;"><strong>Hinweis zur Vergütung:</strong> Der ausgewiesene Gesamtbetrag ist eine Prognose für die vollständige Durchführung des vorgesehenen Einsatzes. Die endgültige Vergütung richtet sich nach den tatsächlich erbrachten sowie den nach den vertraglichen und gesetzlichen Regelungen vergütungspflichtigen Leistungen. Bei einer Änderung oder vorzeitigen Beendigung des Einsatzes erfolgt die Abrechnung nach den geltenden Vereinbarungen.</p>` : `<p data-testid="driver-compensation-nonbinding-note" class="body-text" style="margin:-4px 0 16px 0;padding:10px 12px;font-size:13px;line-height:1.55;color:#1f2937;background-color:#f8fafc;border-left:4px solid #16a34a;"><strong>Hinweis zur Vergütung:</strong> Der Gesamtbetrag gilt bei vollständiger Ausführung des angefragten Auftrags. Die angefragten Einsatztage sind unverbindlich; abgerechnet werden die tatsächlich ausgeführten Einsatztage.</p>`}`;
 }

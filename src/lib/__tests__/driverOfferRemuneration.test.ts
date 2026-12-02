@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 // @ts-ignore Node-Typen je nach Konfiguration nicht eingebunden; Vitest läuft unter Node.
 import { readFileSync } from 'node:fs';
-import { buildDriverOfferView } from '../driverOfferRemuneration';
+import { buildDriverOfferView, commissionPctForTarif, splitCommission } from '../driverOfferRemuneration';
+
+const BEFORE = '2026-11-10T08:00:00Z'; // Auftragseingang vor dem Stichtag: bisherige Sätze
+const AFTER = '2026-12-03T08:00:00Z';
 
 const norm = (s: string) => s.split('\n').filter(l => !/^import |^\/\/ Spiegel/.test(l)).join('\n');
 const net = (v: ReturnType<typeof buildDriverOfferView>) => v.lines.find(([l]) => l.startsWith('Verbleibende Nettovergütung'))?.[1];
@@ -11,12 +14,57 @@ describe('Verwaltungsvorschau Fahrer-Nettovergütung', () => {
     expect(norm(readFileSync('src/lib/driverOfferRemuneration.ts', 'utf8')))
       .toBe(norm(readFileSync('supabase/functions/_shared/driver-offer-remuneration.ts', 'utf8')));
   });
-  it('Fernverkehr 450 € je Tag, 5 vergütete Tage Mo–Fr: 20 % Abzug → 1.800,00 € (360 € je Tag)', () => {
-    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort' }, { rate_type: 'daily', rate_value: 450, start_date: '2026-11-16T00:00:00.000Z', end_date: '2026-11-20T00:00:00.000Z' });
+  it('Bestandsauftrag Fernverkehr 450 € je Tag, 5 vergütete Tage Mo–Fr: 20 % Abzug → 1.800,00 € (360 € je Tag)', () => {
+    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort', created_at: BEFORE }, { rate_type: 'daily', rate_value: 450, start_date: '2026-11-16T00:00:00.000Z', end_date: '2026-11-20T00:00:00.000Z' });
     expect(v.mode).toBe('binding'); expect(v.pct).toBe(20); expect(net(v)).toMatch(/1\.800,00/);
   });
-  it('Fernverkehr 8 vereinbarte Tage inkl. Wochenende: nicht pauschal gesperrt, 8 × 450 € − 20 % = 2.880,00 €, Wochenende in Vorschau ausgewiesen', () => {
-    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort' }, { rate_type: 'daily', rate_value: 450, start_date: '2026-11-16T00:00:00.000Z', end_date: '2026-11-23T00:00:00.000Z' });
+  it('Provisionssatz je Tarifposition: ab 450,00 € netto je Einheit 25 %, darunter 20 %; Sondertarife 25 %; unbekannt nie geraten', () => {
+    expect(commissionPctForTarif('fernfahrer', 450, AFTER)).toBe(25);
+    expect(commissionPctForTarif('fernfahrer', 2121.06, AFTER)).toBe(25);
+    expect(commissionPctForTarif('fernfahrer', 449.99, AFTER)).toBe(20);
+    expect(commissionPctForTarif('lkw_ce', 349, AFTER)).toBe(20);
+    expect(commissionPctForTarif('lkw_ce_woche', 1645, AFTER)).toBe(25);
+    expect(commissionPctForTarif('lkw_ce_woche', 329, AFTER)).toBe(20);
+    expect(commissionPctForTarif('baumaschine', 489, AFTER)).toBe(25);
+    expect(commissionPctForTarif('event', 489, AFTER)).toBe(25);
+    expect(commissionPctForTarif('fernfahrer')).toBe(25);
+    expect(commissionPctForTarif('lkw_ce')).toBe(20);
+    expect(commissionPctForTarif('lkw_ce_woche')).toBe(25);
+    expect(commissionPctForTarif(undefined, 500, AFTER)).toBeNull();
+    expect(commissionPctForTarif('fernfahrer_tag', 450, AFTER)).toBeNull();
+  });
+  it('vor dem Stichtag eingegangene Aufträge bleiben bei 20 % (keine rückwirkende Änderung)', () => {
+    expect(commissionPctForTarif('fernfahrer', 450, BEFORE)).toBe(20);
+    expect(commissionPctForTarif('fernfahrer', 2121.06, BEFORE)).toBe(20);
+    expect(commissionPctForTarif('lkw_ce_woche', 1645, BEFORE)).toBe(20);
+    expect(commissionPctForTarif('baumaschine', 489, BEFORE)).toBe(25);
+  });
+  it('centgenaue Aufteilung: Fahreranteil zuerst gerundet, Summe stimmt immer', () => {
+    expect(splitCommission(45000, 25)).toEqual({ driverCents: 33750, commissionCents: 11250 });
+    expect(splitCommission(212106, 25)).toEqual({ driverCents: 159080, commissionCents: 53026 });
+    expect(splitCommission(2301060, 25)).toEqual({ driverCents: 1725795, commissionCents: 575265 });
+    expect(splitCommission(34900, 20)).toEqual({ driverCents: 27920, commissionCents: 6980 });
+    for (const gross of [1, 2, 3, 99, 212106, 212107, 2301060, 164500]) for (const pct of [20, 25]) {
+      const s = splitCommission(gross, pct); expect(s.driverCents + s.commissionCents).toBe(gross);
+    }
+  });
+  it('neuer Auftrag Fernverkehr 450 € je Tag × 5: 25 % = 562,50 €, Fahrer 1.687,50 € (337,50 € je Tag)', () => {
+    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort', created_at: AFTER }, { rate_type: 'daily', rate_value: 450, start_date: '2027-01-11T00:00:00.000Z', end_date: '2027-01-15T00:00:00.000Z' });
+    expect(v.mode).toBe('binding'); expect(v.pct).toBe(25); expect(net(v)).toBe('1.687,50 €');
+    expect(v.lines.find(([l]) => l === 'Vermittlungsprovision')?.[1]).toBe('25 % = 562,50 € netto');
+    expect(v.lines.find(([l]) => l.startsWith('Fahrerhonorar netto vor Provision'))?.[1]).toBe('450,00 € je Einsatztag × 5 = 2.250,00 €');
+  });
+  it('neuer Auftrag Fernfahrer-Woche 2.121,06 €: Fahrer 1.590,80 €, Fahrerexpress 530,26 €, Summe centgenau', () => {
+    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort', created_at: AFTER }, { rate_type: 'weekly', rate_value: 2121.06, start_date: '2027-01-11T00:00:00.000Z', end_date: '2027-01-15T00:00:00.000Z' });
+    expect(v.mode).toBe('binding'); expect(v.pct).toBe(25); expect(net(v)).toBe('1.590,80 €');
+    expect(v.lines.find(([l]) => l === 'Vermittlungsprovision')?.[1]).toBe('25 % = 530,26 € netto');
+  });
+  it('neuer Auftrag LKW CE 349 € je Tag × 5 bleibt bei 20 %: Fahrer 1.396,00 €', () => {
+    const v = buildDriverOfferView({ tarif_type: 'lkw_ce', einsatzort: 'TEST-Ort', created_at: AFTER }, { rate_type: 'daily', rate_value: 349, start_date: '2027-01-11T00:00:00.000Z', end_date: '2027-01-15T00:00:00.000Z' });
+    expect(v.mode).toBe('binding'); expect(v.pct).toBe(20); expect(net(v)).toBe('1.396,00 €');
+  });
+  it('Bestandsauftrag Fernverkehr 8 vereinbarte Tage inkl. Wochenende: nicht pauschal gesperrt, 8 × 450 € − 20 % = 2.880,00 €, Wochenende in Vorschau ausgewiesen', () => {
+    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort', created_at: BEFORE }, { rate_type: 'daily', rate_value: 450, start_date: '2026-11-16T00:00:00.000Z', end_date: '2026-11-23T00:00:00.000Z' });
     expect(v.mode).toBe('binding'); expect(net(v)).toMatch(/2\.880,00/);
     expect(v.lines[0][1]).toMatch(/Samstage\/Sonntage sind als vergütete Fernverkehrs-Einsatztage angesetzt/);
   });

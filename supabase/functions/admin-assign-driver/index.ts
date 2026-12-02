@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     // Check if job exists
     const { data: job, error: jobError } = await supabase
       .from('job_requests')
-      .select('id, status, tarif_type, tarif_needs_review, einsatzort, company, customer_name, customer_street, customer_house_number, customer_postal_code, customer_city, besonderheiten, weekend_days, holiday_days')
+      .select('id, created_at, status, tarif_type, tarif_needs_review, einsatzort, company, customer_name, customer_street, customer_house_number, customer_postal_code, customer_city, besonderheiten, weekend_days, holiday_days')
       .eq('id', jobId)
       .single();
     
@@ -147,8 +147,8 @@ Deno.serve(async (req) => {
         status: 'assigned',
         rate_type: rateType,
         rate_value: rateValue,
-        // Provision automatisch nach Tarifart (CE/Fernfahrer 20 %, Spezial/Bau/Event/Überführung 25 %); sonst Adminauswahl.
-        commission_pct: commissionPctForTarif((job as { tarif_type?: string } | null)?.tarif_type) ?? (Number(commissionPct) === 25 ? 25 : 20),
+        // Provision automatisch: Tarifpreis je Einheit ab 450,00 € netto 25 %, darunter 20 %; Sondertarife 25 %; Altaufträge unverändert; sonst Adminauswahl.
+        commission_pct: commissionPctForTarif((job as { tarif_type?: string } | null)?.tarif_type, rateValue, (job as { created_at?: string } | null)?.created_at) ?? (Number(commissionPct) === 25 ? 25 : 20),
         start_date: startDate || null,
         end_date: endDate || null,
         times_entered: timesEnteredFlag,

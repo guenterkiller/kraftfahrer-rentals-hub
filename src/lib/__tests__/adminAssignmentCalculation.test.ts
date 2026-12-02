@@ -8,10 +8,12 @@ import { agreementNote } from "../offerReadiness";
 import { buildDriverOfferView } from "../driverOfferRemuneration";
 
 const place = "TEST Hafenstraße 12, 66333 Völklingen";
-const job = { tarif_type: "lkw_ce_woche", einsatzort: place };
+// Bestandsauftrag vor dem Stichtag 02.12.2026: bisherige 20 % bleiben unverändert.
+const BEFORE = "2026-11-10T08:00:00Z";
+const job = { tarif_type: "lkw_ce_woche", einsatzort: place, created_at: BEFORE };
 
 function assignmentFor(startDate: string, endDate: string) {
-  const calculation = calculateCeAssignmentRemuneration(startDate, endDate);
+  const calculation = calculateCeAssignmentRemuneration(startDate, endDate, BEFORE);
   if (!calculation) throw new Error("TEST: Berechnung fehlt");
   return {
     rate_type: calculation.rateType,
@@ -31,7 +33,7 @@ function assignmentFor(startDate: string, endDate: string) {
 
 describe("CE-Honorar im vorhandenen Zuweisungsdialog", () => {
   it("eine volle Mo–Fr-Woche: 1.645 € vor Provision, 1.316 € Fahrer-Netto", () => {
-    const result = calculateCeAssignmentRemuneration("2026-11-16", "2026-11-20");
+    const result = calculateCeAssignmentRemuneration("2026-11-16", "2026-11-20", BEFORE);
     expect(result).toMatchObject({
       regularDays: 5,
       rateType: "weekly",
@@ -47,7 +49,7 @@ describe("CE-Honorar im vorhandenen Zuweisungsdialog", () => {
   });
 
   it("24.11.–23.12.2026: 22 reguläre Mo–Fr-Tage und 5.790,40 € Fahrer-Netto", () => {
-    const result = calculateCeAssignmentRemuneration("2026-11-24", "2026-12-23");
+    const result = calculateCeAssignmentRemuneration("2026-11-24", "2026-12-23", BEFORE);
     expect(result).toMatchObject({
       regularDays: 22,
       rateType: "daily",
@@ -62,10 +64,21 @@ describe("CE-Honorar im vorhandenen Zuweisungsdialog", () => {
   });
 
   it("zieht die Provision genau einmal ab", () => {
-    const result = calculateCeAssignmentRemuneration("2026-11-24", "2026-12-23");
+    const result = calculateCeAssignmentRemuneration("2026-11-24", "2026-12-23", BEFORE);
     expect(result?.totalNetCents).toBe(723800 - 144760);
     expect(result?.totalNetCents).toBe(579040);
     expect(result?.totalNetCents).not.toBe(463232);
+  });
+
+  it("neuer Auftrag: CE-Woche 1.645 € ist eine Tarifposition ab 450 € → 25 %, Fahrer 1.233,75 €", () => {
+    const result = calculateCeAssignmentRemuneration("2027-01-11", "2027-01-15", "2026-12-03T08:00:00Z");
+    expect(result).toMatchObject({ rateType: "weekly", rateValue: 1645, grossCents: 164500, commissionPct: 25, commissionCents: 41125, totalNetCents: 123375, weeklyNetCents: 123375, dailyNetCents: 26320 });
+    expect(result!.commissionCents + result!.totalNetCents).toBe(result!.grossCents);
+  });
+
+  it("neuer Auftrag: CE-Resttage 329 € je Tag liegen unter 450 € → weiterhin 20 %, Fahrer 263,20 € je Tag", () => {
+    const result = calculateCeAssignmentRemuneration("2027-01-12", "2027-01-14", "2026-12-03T08:00:00Z");
+    expect(result).toMatchObject({ rateType: "daily", rateValue: 329, paidUnits: 3, grossCents: 98700, commissionPct: 20, commissionCents: 19740, totalNetCents: 78960 });
   });
 
   it("zählt Samstage, Sonntage und gesetzliche Feiertage nicht als reguläre Tage", () => {

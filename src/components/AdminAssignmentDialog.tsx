@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { loadAdminContact } from '@/lib/adminContact';
-import { commissionPctForTarif } from '@/lib/driverOfferCommission';
+import { commissionPctForTarif, splitCommission } from '@/lib/driverOfferCommission';
 import { buildDriverOfferView } from '@/lib/driverOfferRemuneration';
 import { sendAssignmentNotifications } from '@/lib/assignmentNotifications';
 import { formatEuro } from '@/lib/kostenUebersicht';
@@ -97,8 +97,6 @@ export function AdminAssignmentDialog({
         
         setJobData(job);
         // Provision automatisch nach Tarifart (serverseitig ebenso erzwungen).
-        const autoPct = commissionPctForTarif(job.tarif_type);
-        if (autoPct) setCommissionPct(String(autoPct) as "20" | "25");
         
         // Helper function to clean placeholder values
         const cleanValue = (value: string | null, fallback = "") => {
@@ -259,7 +257,7 @@ export function AdminAssignmentDialog({
   };
 
   const isCeWeeklyTarif = jobData?.tarif_type === "lkw_ce_woche";
-  const ceCalculation = isCeWeeklyTarif ? calculateCeAssignmentRemuneration(startDate, endDate) : null;
+  const ceCalculation = isCeWeeklyTarif ? calculateCeAssignmentRemuneration(startDate, endDate, jobData?.created_at) : null;
   const effectiveRateType = isCeWeeklyTarif ? (ceCalculation?.rateType ?? "weekly") : rateType;
   const effectiveRateValue = isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : rateValue;
   const automaticUnits = automaticPaidUnits(jobData?.tarif_type, effectiveRateType, startDate, endDate);
@@ -270,12 +268,11 @@ export function AdminAssignmentDialog({
   const grossCents = rateCents !== null && Number.isFinite(effectivePaidUnits) && effectivePaidUnits > 0
     ? Math.round(rateCents * effectivePaidUnits)
     : null;
-  const selectedCommissionPct = Number(commissionPct);
-  const calculatedCommissionCents = grossCents !== null ? Math.round(grossCents * selectedCommissionPct / 100) : null;
-  const totalNetCents = grossCents !== null && calculatedCommissionCents !== null
-    ? grossCents - calculatedCommissionCents
-    : null;
-  const unitNetCents = rateCents !== null ? Math.round(rateCents * (100 - selectedCommissionPct) / 100) : null;
+  // Satz automatisch je Tarifposition (ab 450,00 € netto je Einheit 25 %, darunter 20 %; Altaufträge unverändert); serverseitig ebenso erzwungen.
+  const autoCommissionPct = commissionPctForTarif(jobData?.tarif_type, effectiveRateValue, jobData?.created_at);
+  const selectedCommissionPct = autoCommissionPct ?? Number(commissionPct);
+  const totalNetCents = grossCents !== null ? splitCommission(grossCents, selectedCommissionPct).driverCents : null;
+  const unitNetCents = rateCents !== null ? splitCommission(rateCents, selectedCommissionPct).driverCents : null;
 
   const previewJob = {
     ...(jobData ?? {}), einsatzort, company: cName, customer_name: contact,
@@ -365,7 +362,7 @@ export function AdminAssignmentDialog({
           driverId: selectedDriverId,
           rateType: effectiveRateType,
           rateValue: parseFloat(effectiveRateValue),
-          commissionPct: Number(commissionPct),
+          commissionPct: selectedCommissionPct,
           startDate: startIso,
           endDate: endIso,
           timesEntered: false,
@@ -705,7 +702,7 @@ export function AdminAssignmentDialog({
                 <SelectContent>
                   <SelectItem value="hourly_custom">Stundensatz (individuell)</SelectItem>
                   <SelectItem value="daily_349">Tagessatz – LKW-Fahrer CE – 349,00 €</SelectItem>
-                  <SelectItem value="daily_450">Tagessatz – nur Fernverkehr (Tarif Fernfahrer) – 450,00 € vor 20 % Provision</SelectItem>
+                  <SelectItem value="daily_450">Tagessatz – nur Fernverkehr (Tarif Fernfahrer) – 450,00 € vor Provision</SelectItem>
                   <SelectItem value="daily_489">Tagessatz – Baumaschinenführer / Fahrmischerfahrer / Event-Tourneepauschale – 489,00 €</SelectItem>
                   <SelectItem value="daily_custom">Tagessatz (individuell)</SelectItem>
                   <SelectItem value="weekly_1645">Wochenpreis – LKW-Fahrer CE – 1.645,00 € (5 Einsatztage)</SelectItem>
@@ -752,16 +749,16 @@ export function AdminAssignmentDialog({
 
           <div>
             <Label>{jobData?.tarif_type === "event" ? "Agenturprovision Fahrerexpress" : "Vermittlungsprovision"}</Label>
-            <Select disabled={commissionPctForTarif(jobData?.tarif_type) !== null} value={commissionPct} onValueChange={(v) => setCommissionPct(v as "20" | "25")}>
+            <Select disabled={autoCommissionPct !== null} value={String(selectedCommissionPct)} onValueChange={(v) => setCommissionPct(v as "20" | "25")}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="20">20 % – normaler Auftrag</SelectItem>
-                <SelectItem value="25">{jobData?.tarif_type === "event" ? "Agenturprovision Fahrerexpress (25 %) – Event-Tourneepauschale" : "25 % – Sonderauftrag"}</SelectItem>
+                <SelectItem value="20">20 % – Tarifpreis unter 450,00 € netto je Einheit</SelectItem>
+                <SelectItem value="25">{jobData?.tarif_type === "event" ? "Agenturprovision Fahrerexpress (25 %) – Event-Tourneepauschale" : "25 % – Tarifpreis ab 450,00 € netto je Einheit / Sonderauftrag"}</SelectItem>
               </SelectContent>
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">
-              {commissionPctForTarif(jobData?.tarif_type) !== null
-                ? "Automatisch nach Tarifart festgelegt (CE/Fernfahrer 20 %, Spezialfahrzeuge/Baumaschinen/Event/Überführung 25 %). "
+              {autoCommissionPct !== null
+                ? "Automatisch festgelegt: Tarifpreis ab 450,00 € netto je Einheit (Tag/Woche) 25 %, darunter 20 %; Spezialfahrzeuge/Baumaschinen/Event/Überführung 25 %; vor dem 02.12.2026 eingegangene Aufträge unverändert. "
                 : ""}Wird dem Fahrer im Vertragstext zur verbindlichen Annahme angezeigt.
             </p>
           </div>
