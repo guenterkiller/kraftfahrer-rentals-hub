@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileArchive, Loader2, Upload, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,9 @@ import {
   MANUAL_DRIVER_SPECIAL_REQUIREMENTS, MANUAL_DRIVER_SPECIALIZATIONS,
   manualDriverToday, validateManualDriver, type ManualDriverErrors, type ManualDriverField,
 } from "@/lib/manualDriver";
+import {
+  DRIVER_IMPORT_MAX_ARCHIVE_BYTES, DriverImportError, readDriverImportPackage,
+} from "@/lib/driverImportZip";
 import {
   DRIVER_UPLOAD_ACCEPT, formatFileSize, prepareUploadFiles,
   type PreparedUploadItem, type RejectedUploadItem,
@@ -57,6 +60,7 @@ interface UploadEintrag {
   fehler?: string;
 }
 interface Ergebnis { driverId: string; name: string; uploads: UploadEintrag[] }
+interface ImportStand { dateiname: string; hinweise: string[]; bemerkung: string; vorschlaege: string[] }
 
 const SELECT_KLASSE =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -88,11 +92,15 @@ export function AddDriverDialog({ open, onClose, onCreated }: {
   const [dateiFehler, setDateiFehler] = useState(KEINE_DATEIFEHLER);
   const [pruefend, setPruefend] = useState<DokumentFeld | null>(null);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
+  const [importStand, setImportStand] = useState<ImportStand | null>(null);
+  const [importFehler, setImportFehler] = useState<string[]>([]);
+  const [importLaeuft, setImportLaeuft] = useState(false);
 
   useEffect(() => {
     if (open) {
       setForm(LEER); setErrors({}); setMeldung(null); setSaving(false);
       setDateien(KEINE_DATEIEN); setDateiFehler(KEINE_DATEIFEHLER); setPruefend(null); setErgebnis(null);
+      setImportStand(null); setImportFehler([]); setImportLaeuft(false);
     }
   }, [open]);
 
@@ -125,6 +133,43 @@ export function AddDriverDialog({ open, onClose, onCreated }: {
       setDateiFehler((p) => ({ ...p, [feld]: rejected }));
     } finally {
       setPruefend(null);
+    }
+  };
+
+  /**
+   * Importpaket (ZIP mit fahrerdaten.json und vier PDFs): wird nur im Browser gelesen und füllt
+   * Formular und Unterlagen vor. Gespeichert wird erst mit „Fahrer anlegen“. Bei einem Fehler
+   * bleibt das Formular unverändert.
+   */
+  const zipGewaehlt = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const zip = e.target.files?.[0];
+    e.target.value = "";
+    if (!zip || saving || importLaeuft) return;
+    setImportLaeuft(true); setImportFehler([]);
+    try {
+      if (zip.size > DRIVER_IMPORT_MAX_ARCHIVE_BYTES) {
+        throw new DriverImportError("Das ZIP ist zu groß. Erlaubt sind vier PDF-Dateien bis je 5 MB und die Datei fahrerdaten.json.");
+      }
+      const paket = await readDriverImportPackage(new Uint8Array(await zip.arrayBuffer()));
+      const neu: Record<DokumentFeld, PreparedUploadItem[]> = { fuehrerschein: [], fahrerkarte: [], gewerbeanmeldung: [], zertifikate: [] };
+      for (const d of paket.dateien) {
+        const datei = new File([d.bytes as unknown as BlobPart], d.name, { type: "application/pdf" });
+        // Gleiche Prüfung wie bei einzeln ausgewählten Dateien; PDFs bleiben dabei unverändert.
+        const { accepted, rejected } = await prepareUploadFiles([datei]);
+        if (rejected.length > 0 || accepted.length !== 1) {
+          throw new DriverImportError(rejected[0]?.reason ?? `„${d.name}“ konnte nicht übernommen werden.`);
+        }
+        neu[d.feld].push(accepted[0]);
+      }
+      setForm({ ...LEER, ...paket.form });
+      setDateien(neu); setDateiFehler(KEINE_DATEIFEHLER); setMeldung(null);
+      const pruefung = validateManualDriver(paket.form);
+      setErrors(pruefung.ok === false ? pruefung.errors : {});
+      setImportStand({ dateiname: zip.name, hinweise: paket.hinweise, bemerkung: paket.bemerkung, vorschlaege: paket.vorschlaege });
+    } catch (err) {
+      setImportFehler(err instanceof DriverImportError ? err.messages : ["Das ZIP konnte nicht gelesen werden."]);
+    } finally {
+      setImportLaeuft(false);
     }
   };
 
@@ -170,7 +215,7 @@ export function AddDriverDialog({ open, onClose, onCreated }: {
   const speichern = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || ergebnis) return;
-    if (pruefend) { setMeldung("Die ausgewählten Dateien werden noch geprüft. Bitte einen Moment warten."); return; }
+    if (pruefend || importLaeuft) { setMeldung("Die ausgewählten Dateien werden noch geprüft. Bitte einen Moment warten."); return; }
     setMeldung(null);
     const pruefung = validateManualDriver(form);
     if (pruefung.ok === false) {
@@ -325,6 +370,74 @@ export function AddDriverDialog({ open, onClose, onCreated }: {
     );
   };
 
+  const gewaehlteUnterlagen = DOKUMENT_FELDER.flatMap(({ feld: f, label }) => dateien[f].map((item) => ({ label, item })));
+  const importGesperrt = saving || importLaeuft || pruefend !== null;
+  const importBereich = (
+    <section aria-label="Importpaket" className="space-y-3 rounded-md border border-dashed p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Importpaket (ZIP) übernehmen</p>
+          <p className="text-xs text-muted-foreground">
+            ZIP mit fahrerdaten.json und vier PDF-Dateien. Füllt nur das Formular vor – gespeichert wird erst mit „Fahrer anlegen“.
+          </p>
+        </div>
+        <input
+          type="file" id="neu-importpaket" accept=".zip,application/zip,application/x-zip-compressed" className="sr-only"
+          aria-label="ZIP-Importpaket auswählen" disabled={importGesperrt} onChange={(e) => void zipGewaehlt(e)}
+        />
+        <label
+          htmlFor="neu-importpaket"
+          className={buttonVariants({ variant: "outline", size: "sm", className: importGesperrt ? "pointer-events-none opacity-60" : "cursor-pointer" })}
+        >
+          {importLaeuft ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileArchive className="h-4 w-4" aria-hidden="true" />}
+          <span>{importLaeuft ? "Wird gelesen …" : importStand ? "Anderes ZIP wählen" : "ZIP-Importpaket wählen"}</span>
+        </label>
+      </div>
+      {importFehler.length > 0 && (
+        <div role="alert" className="space-y-1 break-words rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">
+          <p className="flex items-start gap-1.5 font-semibold text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            Das Importpaket wurde nicht übernommen. Das Formular ist unverändert.
+          </p>
+          {importFehler.map((f, i) => <p key={i}>{f}</p>)}
+        </div>
+      )}
+      {importStand && (
+        <div className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-2 text-sm">
+          <p className="break-words">
+            <strong className="break-all">{importStand.dateiname}</strong> wurde übernommen. Bitte alle Angaben und Unterlagen prüfen – es ist noch nichts gespeichert.
+          </p>
+          <ul className="space-y-1 text-xs" aria-label="Zugeordnete Unterlagen">
+            {gewaehlteUnterlagen.map(({ label, item }, i) => (
+              <li key={`${item.file.name}-${i}`} className="break-all">
+                <span className="font-medium">{label}:</span> {item.file.name} ({formatFileSize(item.file.size)})
+              </li>
+            ))}
+            {gewaehlteUnterlagen.length === 0 && <li>Keine Unterlagen ausgewählt.</li>}
+          </ul>
+          {importStand.bemerkung && (
+            <p className="break-words text-xs"><span className="font-medium">Bemerkung aus der Importdatei (wird nicht gespeichert):</span> {importStand.bemerkung}</p>
+          )}
+          {importStand.vorschlaege.map((wert) => (
+            <div key={wert} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2 text-xs">
+              <span>
+                {form.spezialanforderungen.includes(wert)
+                  ? `„${wert}“ ist unter Spezialanforderungen angekreuzt.`
+                  : `„${wert}“ wurde nicht automatisch angekreuzt. Bitte anhand des Nachweises prüfen.`}
+              </span>
+              {!form.spezialanforderungen.includes(wert) && (
+                <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => toggleListe("spezialanforderungen", wert, true)}>
+                  Nach Prüfung ankreuzen
+                </Button>
+              )}
+            </div>
+          ))}
+          {importStand.hinweise.map((h, i) => <p key={i} className="break-words text-xs text-muted-foreground">{h}</p>)}
+        </div>
+      )}
+    </section>
+  );
+
   const hochgeladen = ergebnis?.uploads.filter((u) => u.status === "ok").length ?? 0;
   const fehlgeschlagen = ergebnis?.uploads.filter((u) => u.status === "fehler").length ?? 0;
 
@@ -383,6 +496,7 @@ export function AddDriverDialog({ open, onClose, onCreated }: {
           </div>
         ) : (
           <form onSubmit={speichern} noValidate className="space-y-6">
+            {importBereich}
             <div className="grid gap-4 sm:grid-cols-2">
               {feld("vorname", "Vorname", { autoComplete: "off", maxLength: 100 })}
               {feld("nachname", "Nachname", { autoComplete: "off", maxLength: 100 })}
