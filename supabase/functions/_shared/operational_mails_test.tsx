@@ -31,7 +31,7 @@ const JOBART: Record<string, [string, string]> = {
   lkw_ce: ['LKW CE', 'TEST – Nahverkehr Auslieferung mit Sattelzug'],
   baumaschine: ['Baumaschinenführer', 'TEST – Bedienung Mobilbagger auf Baustelle'],
 };
-const job = (tarif_type: string, o: Record<string, unknown> = {}) => ({ ...KUNDE, customer_phone: '+49 000 TEST', einsatzort: 'TEST Hafenstraße 12, Tor 3, 12345 Musterstadt', fahrzeugtyp: (JOBART[tarif_type] ?? JOBART.lkw_ce)[0], nachricht: (JOBART[tarif_type] ?? JOBART.lkw_ce)[1], tarif_type, kosten_uebersicht: { netto: 9999 }, ...o });
+const job = (tarif_type: string, o: Record<string, unknown> = {}) => ({ ...KUNDE, created_at: '2026-11-01T00:00:00Z', customer_phone: '+49 000 TEST', einsatzort: 'TEST Hafenstraße 12, Tor 3, 12345 Musterstadt', fahrzeugtyp: (JOBART[tarif_type] ?? JOBART.lkw_ce)[0], nachricht: (JOBART[tarif_type] ?? JOBART.lkw_ce)[1], tarif_type, kosten_uebersicht: { netto: 9999 }, ...o });
 const asg = (o: Record<string, unknown> = {}) => ({ rate_type: 'daily', rate_value: 450, start_date: '2026-11-16T00:00:00Z', end_date: '2026-11-20T00:00:00Z', times_entered: null, ...o });
 
 async function kundenmail(nr: string, titel: string, tarifKey: string, kategorie: string, longDistance: boolean, extra: Record<string, unknown> = {}, von = '2026-11-16', bis = '2026-11-20') {
@@ -167,13 +167,16 @@ Deno.test('Fahrer-Angebot und Annahmebestätigung: einziger Preis = Nettovergüt
     mails.push({ nr, titel, empfaenger: 'Fahrer (Kopie Verwaltung)', ausloeser: 'Verwaltung → Zuteilen → Zuweisen & Bestätigung senden', betreff: `Auftragsangebot – ${j.fahrzeugtyp} – ${j.einsatzort ?? 'Einsatzort nicht erfasst'} am …`, html });
     const x = text(html).replace(NET_LABEL, '');
     const euros = x.match(/[\d.]+,\d{2} €/g) ?? [];
-    assert(euros.length === 2 && euros[0] === expected[nr], `${nr}: ${euros}`);
-    assert(!/450,00|349,00|489,00|300,00|420,00|1\.645|2\.121|9\.999|\b20 %|\b25 %|vor Provision/.test(x), `${nr}: interner Wert sichtbar`);
+    const cents = (v: string) => Math.round(Number(v.replace(/[^\d,]/g, '').replace(',', '.')) * 100);
+    const n = euros.length;
+    assert(n >= 4 && euros[0] === expected[nr] && euros[n - 1] === expected[nr] && cents(euros[n - 3]) - cents(euros[n - 2]) === cents(expected[nr]), `${nr}: ${euros}`);
+    assert(x.includes('Netto-Auftragswert der Fahrleistung (vor Fahrerexpress-Anteil, ohne An-/Abfahrt)') && x.includes(`Fahrerexpress-Anteil ${nr === '4c' ? 25 : 20} %`) && x.includes(`Ihr Netto-Fahreranteil (${nr === '4c' ? 75 : 80} %)`), `${nr}: Aufschlüsselung fehlt`);
+    assert(!/450,00|349,00|489,00|300,00|420,00|1\.645|2\.121|9\.999|Kundentarif|vor Provision/.test(x.replace(/Fahrerexpress-Anteil \d+ %:? − [\d.]+,\d{2} €/, '')), `${nr}: interner Wert sichtbar`);
     if (nr === '4a') {
       const c = confirmationHtml('TEST Max Mustermann', '16.11.2026, 08:00:00', shortOfferLines(s.job_lines ?? [], false, 'x'), 'TEST-HASH', s.job_lines ?? []);
       mails.push({ nr: '5', titel: 'Annahmebestätigung an Fahrer (mit PDF-Anhang)', empfaenger: 'Fahrer (Kopie Verwaltung)', ausloeser: 'Fahrer bestätigt auf der Bestätigungsseite', betreff: 'Annahmebestätigung – verbindliche Auftragsannahme – TEST-Ort 12345 Musterstadt', html: c });
       const cx = text(c);
-      assert(!/Provisionssatz|\b20 %/.test(cx) && !cx.includes(NET_LABEL), '5: Netto-Zeile/Provision');
+      assert(!/Provisionssatz/.test(cx) && cx.includes('Fahrerexpress-Anteil 20 %') && !cx.includes(NET_LABEL), '5: Netto-Zeile/Provision');
       assert(cx.includes(expected[nr]) && cx.includes('voraussichtliches Nettohonorar für den geplanten Gesamteinsatz') && cx.includes('Berechnungsgrundlage') && cx.includes('geplante') && cx.includes('Hinweis zur Vergütung:'), '5: Prognose fehlt');
       assert(c.includes('driver-compensation-forecast-note') && c.includes('TEST-HASH') && c.includes('beigefügten PDF') && c.includes('#0d2340'), '5: Hülle/Fingerabdruck');
     }
@@ -208,13 +211,14 @@ Deno.test('Fahrer-Endbetrag stammt nur aus dem manuell eingegebenen Fahrersatz, 
 
 Deno.test('Kopplungsprüfung: Fahrerbetrag = Fahrersatz × Einheiten × (1 − Provision), unabhängig von Kundentarif/Kundenkalkulation', () => {
   const cases: [string, number, number, number][] = [['lkw_ce', 0.8, 5, 20], ['fernfahrer', 0.8, 5, 20], ['baumaschine', 0.75, 2, 25], ['event', 0.75, 2, 25]];
-  for (const [tarif, f, tage] of cases) for (const rate of [1, 299.5, 349, 377.77, 489, 612]) {
+  for (const [tarif, , tage, pct] of cases) for (const rate of [1, 299.5, 349, 377.77, 489, 612]) {
     const end = tage === 5 ? '2026-11-20T00:00:00Z' : '2026-11-17T00:00:00Z';
     const outs = [{ netto: 1 }, { netto: 99999, positionen: [{ label: 'x', betrag: 99999 }] }].map((k) => {
       const s = createOfferSnapshot(job(tarif, { kosten_uebersicht: k, tarif_netto: 12345 }), asg({ rate_value: rate, end_date: end }));
       return { b: s.binding_allowed, net: shortOfferLines((s.job_lines ?? []), true, 'x').find(([k2]) => k2.startsWith('Ihre Nettovergütung'))?.[1] };
     });
-    const exp = Math.round(rate * 100 * tage) - Math.round(Math.round(rate * 100 * tage) * (1 - f));
+    // Fahreranteil zuerst centgenau gerundet, Fahrerexpress-Anteil = Rest (Summe stimmt immer).
+    const exp = Math.round(Math.round(rate * 100 * tage) * (100 - pct) / 100);
     const want = `${(exp / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
     assert(outs[0].b === true && outs[0].net === want && outs[1].net === want, `${tarif} ${rate}: ${outs[0].net} / ${outs[1].net} ≠ ${want}`);
   }

@@ -52,7 +52,7 @@ export function renderDriverCompensationBox(lines: [string, string][], bindingAl
     <p class="body-text" style="margin:0;font-size:28px;line-height:1.2;color:#14532d;font-weight:800;">${escapeOffer(c.totalNet)}</p>
     <p class="body-text" style="margin:3px 0 8px 0;font-size:14px;line-height:1.5;color:#166534;font-weight:600;">${bindingAssignment ? 'voraussichtliches Nettohonorar für den geplanten Gesamteinsatz' : 'netto für den Gesamteinsatz'}</p>
     ${c.unitNet && c.unitNetLabel ? `<p class="body-text" style="margin:0 0 12px 0;font-size:16px;line-height:1.5;color:#14532d;"><strong>${escapeOffer(c.unitNet)}</strong> ${escapeOffer(c.unitNetLabel)}</p>` : ''}
-    ${c.orderNet && c.commissionLabel && c.commissionAmount ? `${row('Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt)', c.orderNet)}${row(`Fahrerexpress-Anteil ${c.commissionLabel}`, `− ${c.commissionAmount}`)}${row(`Ihr Netto-Fahreranteil${c.driverSharePct ? ` (${c.driverSharePct} %)` : ''}`, c.totalNet)}` : ''}
+    ${c.orderNet && c.orderNetLabel && c.commissionLabel && c.commissionAmount ? `${row(c.orderNetLabel, c.orderNet)}${row(`Fahrerexpress-Anteil ${c.commissionLabel}`, `− ${c.commissionAmount}`)}${row(`Ihr Netto-Fahreranteil${c.driverSharePct ? ` (${c.driverSharePct} %)` : ''}`, c.totalNet)}` : ''}
     ${row(bindingAssignment ? 'Berechnungsgrundlage' : 'Abrechnung', billing)}
     ${row('Einsatzzeitraum', c.period)}
     ${row('Führerschein', c.license)}

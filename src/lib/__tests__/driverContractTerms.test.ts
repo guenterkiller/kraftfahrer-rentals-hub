@@ -10,8 +10,18 @@ describe('Vertragsbedingungen verbindliche Fahrerannahme', () => {
     expect(Web.buildDriverContractText(25)).toBe(Mail.buildDriverContractText(25));
   });
   it('setzt den Provisionssatz korrekt ein', () => {
-    expect(Mail.buildDriverContractText(20)).toContain('(normaler Auftrag) beträgt die Vermittlungsprovision 20 %');
-    expect(Mail.buildDriverContractText(25)).toContain('(Sonderauftrag) beträgt die Vermittlungsprovision 25 %');
+    expect(Mail.buildDriverContractText(20)).toContain('Für diesen Auftrag beträgt die Vermittlungsprovision 20 %. Maßgeblich ist der für diesen Auftrag ausgewiesene Satz.');
+    expect(Mail.buildDriverContractText(25)).toContain('Für diesen Auftrag beträgt die Vermittlungsprovision 25 %.');
+  });
+  it('neue Fassung nennt die Schwelle je Netto-Tarifposition und lässt früher eingegangene Aufträge unverändert', () => {
+    expect(Mail.DRIVER_CONTRACT_VERSION).toBe('2026-12-02');
+    for (const pct of [20, 25] as const) {
+      const t = Mail.buildDriverContractText(pct);
+      expect(t).toContain('ab dem 02.12.2026');
+      expect(t).toContain('unter 450,00 € netto je Tarifeinheit 20 %');
+      expect(t).toContain('ab 450,00 € netto je Tarifeinheit (Einsatztag oder Woche) sowie bei Sonderaufträgen 25 %');
+      expect(t).toContain('Für zuvor eingegangene Aufträge gilt unverändert: normale Aufträge 20 %, Sonderaufträge 25 %.');
+    }
   });
   it('enthält Mehrstunden/Zuschläge und provisionsfreie Anfahrt', () => {
     const t = Mail.buildDriverContractText(20);

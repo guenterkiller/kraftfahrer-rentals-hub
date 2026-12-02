@@ -12,6 +12,8 @@ export type DriverCompensation = {
   place: string;
   /** Aufschlüsselung nur, wenn Auftragswert − Fahrerexpress-Anteil centgenau die gespeicherte Nettovergütung ergibt. */
   orderNet: string | null;
+  /** „Kundentarif“ nur, wenn die Angebotskopie den Nettoauftragswert aus der Kundenkalkulation enthält; sonst vereinbartes Fahrerhonorar vor Provision. */
+  orderNetLabel: string | null;
   commissionLabel: string | null;
   commissionAmount: string | null;
   driverSharePct: number | null;
@@ -84,6 +86,9 @@ export function getDriverCompensation(lines: Line[], bindingAllowed: boolean): D
     activity: pick(lines, "Einsatzbeschreibung"),
     place: pick(lines, "Einsatzort / Treffpunkt"),
     orderNet: split ? orderRaw : null,
+    orderNetLabel: !split ? null : pick(lines, "Nettoauftragswert")
+      ? "Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt)"
+      : "Netto-Auftragswert der Fahrleistung (vor Fahrerexpress-Anteil, ohne An-/Abfahrt)",
     commissionLabel: split ? commissionMatch![1].trim() : null,
     commissionAmount: split ? clean(commissionMatch![2]) : null,
     driverSharePct: singlePct ? 100 - Number(singlePct) : null,

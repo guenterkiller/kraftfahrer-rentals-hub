@@ -4,6 +4,7 @@ import { interestRemuneration } from "./driver-job-offers.ts";
 
 const voelklingen = {
   id: "TEST-VOELKLINGEN",
+  created_at: "2026-11-10T00:00:00Z", // Bestandsauftrag vor dem Stichtag: 20 % unverändert
   customer_name: "TEST Kundenkontakt",
   company: "Timberpak GmbH",
   einsatzort: "Völklingen",
@@ -39,18 +40,17 @@ Deno.test("Interessen-Seite: Völklingen zeigt exakt die Mailvergütung von 7.10
   assertEquals(preview.job?.surcharge_text, null);
 });
 
-Deno.test("Interessen-Seite: Serverantwort enthält weder Kundenidentität noch Kundenpreis oder Provision", () => {
+Deno.test("Interessen-Seite: Serverantwort ohne Kundenidentität; Netto-Auftragswert und Fahrerexpress-Anteil nur für die Vergütungsbox", () => {
   const preview = buildInterestOfferPreview(voelklingen);
   const serialized = JSON.stringify(preview);
   assert(!("customer_name" in (preview.job ?? {})));
   assert(!("company" in (preview.job ?? {})));
   assert(!serialized.includes("Timberpak"));
   assert(!serialized.includes("TEST Kundenkontakt"));
-  assert(!serialized.includes("8.883,00"));
+  assertStringIncludes(serialized, "8.883,00 €");
   assert(!serialized.includes("1.645,00"));
   assert(!serialized.includes("10.570,77"));
-  assert(!serialized.includes("20 %"));
-  assert(!serialized.includes("Vermittlungsprovision"));
+  assertStringIncludes(serialized, "20 % = 1.776,60 € netto");
   assert(!serialized.includes("Fahrerhonorar netto vor Provision"));
   assertStringIncludes(serialized, "7.106,40 €");
 });
@@ -79,4 +79,14 @@ Deno.test("Interessen-Seite: unvollständige Kalkulation erzeugt keinen erfunden
   const preview = buildInterestOfferPreview({ ...voelklingen, kosten_uebersicht: null });
   assertEquals(preview.job_lines, null);
   assert(!JSON.stringify(preview).includes("7.106,40"));
+});
+
+Deno.test("Interessen-Seite: neuer Auftrag ab Stichtag zeigt 25 % / 20 % je Tarifposition und 6.695,15 € netto", () => {
+  const preview = buildInterestOfferPreview({ ...voelklingen, created_at: "2026-12-02T11:00:00Z" });
+  assert(preview.job_lines);
+  assertEquals(preview.job_lines[0][1], "6.695,15 €");
+  const serialized = JSON.stringify(preview);
+  assertStringIncludes(serialized, "8.883,00 €");
+  assertStringIncludes(serialized, "25 % / 20 % je Tarifposition = 2.187,85 € netto");
+  assert(!serialized.includes("Timberpak"));
 });

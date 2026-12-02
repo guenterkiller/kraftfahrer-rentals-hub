@@ -2,7 +2,7 @@
 // WORTGLEICH zu supabase/functions/_shared/driver-contract-terms.ts halten (Test prüft Gleichheit).
 // Keine Imports – Datei wird auch vom Frontend-Test gelesen.
 
-export const DRIVER_CONTRACT_VERSION = "2026-10-25";
+export const DRIVER_CONTRACT_VERSION = "2026-12-02";
 
 export const BINDING_CONSENT_TEXT =
   "Ich habe die oben dargestellten Auftragsdaten und Vertragsbedingungen vollständig gelesen und nehme den Auftrag zu diesen Bedingungen als selbstständiger Unternehmer verbindlich an.";
@@ -14,12 +14,12 @@ export function normalizeCommissionPct(v: unknown): CommissionPct {
 }
 
 export function buildDriverContractSections(commissionPct: CommissionPct): { title: string; paragraphs: string[] }[] {
-  const art = commissionPct === 25 ? "Sonderauftrag" : "normaler Auftrag";
   return [
     {
       title: "1. Vermittlungsprovision",
       paragraphs: [
-        `Für diesen Auftrag (${art}) beträgt die Vermittlungsprovision ${commissionPct} %. Für normale Aufträge gilt ein Provisionssatz von 20 %, für Sonderaufträge von 25 %.`,
+        `Für diesen Auftrag beträgt die Vermittlungsprovision ${commissionPct} %. Maßgeblich ist der für diesen Auftrag ausgewiesene Satz.`,
+        "Für Aufträge, die ab dem 02.12.2026 bei Fahrerexpress eingehen, gilt je Netto-Tarifposition: bei einem Tarifpreis unter 450,00 € netto je Tarifeinheit 20 %, bei einem Tarifpreis ab 450,00 € netto je Tarifeinheit (Einsatztag oder Woche) sowie bei Sonderaufträgen 25 %. Für zuvor eingegangene Aufträge gilt unverändert: normale Aufträge 20 %, Sonderaufträge 25 %.",
         "Berechnungsgrundlage sind sämtliche vereinbarten Nettovergütungen aus der Fahrleistung, einschließlich Mehrstunden und einsatzbezogener Zuschläge.",
         "An- und Abfahrtskosten sind provisionsfrei.",
       ],

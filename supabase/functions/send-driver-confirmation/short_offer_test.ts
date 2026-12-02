@@ -3,7 +3,8 @@ import { createOfferSnapshot } from '../_shared/binding-offer.ts';
 import { agreementNote } from '../_shared/offer-readiness.ts';
 import { shortOfferLines, renderShortOffer, renderDriverCompensationBox, NET_LABEL } from './short-offer.ts';
 
-const job = { company: 'TEST-Firma Muster GmbH', customer_name: 'TEST Kontakt', customer_phone: '0000 TEST', einsatzort: 'TEST-Ort 12345', fahrzeugtyp: 'LKW CE', nachricht: 'TEST Aufgabe', tarif_type: 'fernfahrer', tarif_netto: 450, kosten_uebersicht: { netto: 9999, positionen: [{ label: 'Kundenpreis', betrag: 9999 }] } };
+// Bestandsauftrag (vor dem Stichtag): bisherige 20 % bleiben unverändert.
+const job = { created_at: '2026-11-01T00:00:00Z', company: 'TEST-Firma Muster GmbH', customer_name: 'TEST Kontakt', customer_phone: '0000 TEST', einsatzort: 'TEST-Ort 12345', fahrzeugtyp: 'LKW CE', nachricht: 'TEST Aufgabe', tarif_type: 'fernfahrer', tarif_netto: 450, kosten_uebersicht: { netto: 9999, positionen: [{ label: 'Kundenpreis', betrag: 9999 }] } };
 const a = (o: Record<string, unknown> = {}) => ({ rate_type: 'daily', rate_value: 450, commission_pct: 20, start_date: '2026-11-16T00:00:00Z', end_date: '2026-11-23T00:00:00Z', times_entered: null, ...o });
 const html = (j: any, as: any) => { const s = createOfferSnapshot(j, as); return renderShortOffer(shortOfferLines(s.job_lines!, s.binding_allowed === true, '16.11.2026 – 23.11.2026')); };
 const FORBIDDEN = /Provision\b(?! \))|Vermittlungsanteil|vor Provision|je Einsatztag|450,00|9\.999|Kundenpreis|20 %|25 %/;
@@ -62,7 +63,8 @@ Deno.test('Vergütungsbox CE-Woche: gespeicherter Fahrersatz 1.400 €, niemals 
   const box = renderDriverCompensationBox(s.job_lines!, true);
   assertEquals(s.binding_allowed, true);
   for (const expected of ['Ihre Vergütung für diesen Auftrag', '5.600,00 €', '1.120,00 €', '5 Wochen à 5 Einsatztage (Montag bis Freitag)', 'netto je Woche (5 Einsatztage, Mo–Fr)', '16.11.2026 – 18.12.2026', 'CE', 'TEST Abrollkipper mit oder ohne Anhänger', 'TEST Hafenstraße 12, 66333 Völklingen']) assert(box.includes(expected), expected);
-  assert(!/1\.645|8\.225|1\.316|1\.400,00|7\.000|20 %|25 %|Kundenpreis|Vermittlungsprovision/.test(box), box);
+  for (const expected of ['Netto-Auftragswert der Fahrleistung (vor Fahrerexpress-Anteil, ohne An-/Abfahrt):</strong> 7.000,00 €', 'Fahrerexpress-Anteil 20 %:</strong> − 1.400,00 €', 'Ihr Netto-Fahreranteil (80 %):</strong> 5.600,00 €']) assert(box.includes(expected), expected);
+  assert(!/1\.645|8\.225|1\.316|25 %|Kundenpreis|Kundentarif|Vermittlungsprovision/.test(box), box);
 });
 
 Deno.test('Vergütungsbox fehlt vollständig, wenn kein gespeicherter Endbetrag vorliegt', () => {
@@ -92,7 +94,8 @@ Deno.test('Verbindliche Zuweisungsmail: 22 geplante Tage, Prognosehinweis und ex
   const box = renderDriverCompensationBox(s.job_lines!, true, true);
   assert(box.includes('voraussichtliches Nettohonorar für den geplanten Gesamteinsatz'));
   assert(box.includes('Berechnungsgrundlage:</strong> 22 geplante Einsatztage'));
-  assertEquals((box.match(/5\.790,40 €/g) ?? []).length, 1);
+  assertEquals((box.match(/5\.790,40 €/g) ?? []).length, 2);
+  assert(box.includes('ohne An-/Abfahrt):</strong> 7.238,00 €') && box.includes('Fahrerexpress-Anteil 20 %:</strong> − 1.447,60 €') && box.includes('Ihr Netto-Fahreranteil (80 %):</strong> 5.790,40 €'));
   assertEquals((box.match(/263,20 €/g) ?? []).length, 1);
   assert(box.includes(PROGNOSE_HINWEIS));
   assert(/<\/table><p[^>]*><strong>Hinweis zur Vergütung:<\/strong>/.test(box), 'Hinweis steht direkt unter dem Vergütungsblock');
@@ -106,7 +109,15 @@ Deno.test('Verbindliche Zuweisungsmail: dynamisch 5 geplante Tage und exakt 1.31
   const box = renderDriverCompensationBox(s.job_lines!, true, true);
   assert(box.includes('Berechnungsgrundlage:</strong> 5 geplante Einsatztage'));
   assert(!box.includes('22 geplante Einsatztage'));
-  assertEquals((box.match(/1\.316,00 €/g) ?? []).length, 1);
+  assertEquals((box.match(/1\.316,00 €/g) ?? []).length, 2);
+  assert(box.includes('Fahrerexpress-Anteil 20 %:</strong> − 329,00 €'));
   assertEquals((box.match(/263,20 €/g) ?? []).length, 1);
   assert(box.includes(PROGNOSE_HINWEIS));
+});
+
+Deno.test('Neuer Auftrag ab Stichtag: Fernverkehr 450 € × 5 Tage → Box 1.687,50 € (75 %), Fahrerexpress-Anteil 25 % = 562,50 €', () => {
+  const s = createOfferSnapshot({ ...job, created_at: '2026-12-02T11:00:00Z' }, a({ end_date: '2026-11-20T00:00:00Z' }));
+  assertEquals([s.binding_allowed, s.commission_pct], [true, 25]);
+  const box = renderDriverCompensationBox(s.job_lines!, true, true);
+  for (const expected of ['font-weight:800;">1.687,50 €</p>', '<strong>337,50 €</strong> netto je Einsatztag', 'ohne An-/Abfahrt):</strong> 2.250,00 €', 'Fahrerexpress-Anteil 25 %:</strong> − 562,50 €', 'Ihr Netto-Fahreranteil (75 %):</strong> 1.687,50 €', 'Hinweis zur Vergütung:']) assert(box.includes(expected), expected);
 });

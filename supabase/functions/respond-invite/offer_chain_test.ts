@@ -37,7 +37,7 @@ Deno.test('Andere Tarife behalten die bestehende Zuschlagsregel', () => {
 });
 
 Deno.test('CE-Woche über 2 volle Wochen Mo–Fr: verbindlich, Wochenenden nicht vergütet angesetzt', async () => {
-  const job = { tarif_type: 'lkw_ce_woche', fahrzeugtyp: 'TEST', einsatzort: 'TEST' };
+  const job = { created_at: '2026-11-01T00:00:00Z', tarif_type: 'lkw_ce_woche', fahrzeugtyp: 'TEST', einsatzort: 'TEST' }; // Bestandsauftrag: 20 %
   // 16.11.2099 ist Montag, 27.11.2099 Freitag; keine bundesweiten Feiertage dazwischen.
   const a = { ...base, rate_type: 'weekly', rate_value: 1400, start_date: '2099-11-16T00:00:00Z', end_date: '2099-11-27T00:00:00Z', commission_pct: 20 };
   const { data, snapshot } = await run(job, a, 'load', null);

@@ -1,20 +1,22 @@
 // Nur künstliche Daten; kein Versand, keine Datenbank.
 import { assertEquals, assert } from 'jsr:@std/assert@1';
-import { buildDriverOfferView, commissionPctForTarif } from './driver-offer-remuneration.ts';
+import { buildDriverOfferView, commissionPctForTarif, splitCommission } from './driver-offer-remuneration.ts';
 import { createOfferSnapshot, renderOfferLines, escapeOffer } from './binding-offer.ts';
-import { commissionPctForTarif as frontendPct } from '../../../src/lib/driverOfferCommission.ts';
 
-const job = { tarif_type: 'lkw_ce', tarif_netto: 349, tarif_label: 'LKW CE', fahrzeugtyp: 'Sattelzug', einsatzort: 'Testort', zeitraum: '02.11.2026 - 04.11.2026',
+// Bestandsauftrag (vor dem Stichtag 02.12.2026 11:00 UTC eingegangen): bisherige Sätze bleiben unverändert.
+const job = { created_at: '2026-11-01T00:00:00Z', tarif_type: 'lkw_ce', tarif_netto: 349, tarif_label: 'LKW CE', fahrzeugtyp: 'Sattelzug', einsatzort: 'Testort', zeitraum: '02.11.2026 - 04.11.2026',
   tarif_needs_review: false, kosten_uebersicht: { netto: 1047, positionen: [{ label: '3 Tage', betrag: 1047 }] } };
 const a = { rate_type: 'daily', rate_value: 300, start_date: '2026-11-02T00:00:00Z', end_date: '2026-11-04T00:00:00Z', commission_pct: 20 };
 const val = (lines: [string, string][], k: string) => lines.find(([l]) => l.startsWith(k))?.[1];
 
 Deno.test('Provision nach Tarifart; Frontend identisch', () => {
   const all = ['lkw_ce', 'lkw_ce_woche', 'fernfahrer', 'baumaschine', 'event', 'Überführung', 'ueberfuehrung', 'pruefung', '', undefined];
-  for (const t of ['lkw_ce', 'lkw_ce_woche', 'fernfahrer']) assertEquals(commissionPctForTarif(t), 20);
+  for (const t of ['lkw_ce', 'lkw_ce_woche', 'fernfahrer']) assertEquals(commissionPctForTarif(t, undefined, '2026-12-02T01:14:00Z'), 20);
+  assertEquals(['lkw_ce', 'lkw_ce_woche', 'fernfahrer'].map((t) => commissionPctForTarif(t)), [20, 25, 25]);
   for (const t of ['baumaschine', 'event', 'Überführung', 'ueberfuehrung']) assertEquals(commissionPctForTarif(t), 25);
   assertEquals(commissionPctForTarif('pruefung'), null);
-  for (const t of all) assertEquals(frontendPct(t), commissionPctForTarif(t));
+  // Gleichheit mit dem Frontend: textgleicher Spiegel, geprüft in src/lib/__tests__/driverOfferRemuneration.test.ts.
+  for (const t of all) assertEquals(commissionPctForTarif(t, undefined, '2026-12-01T00:00:00Z'), ['baumaschine', 'event', 'Überführung', 'ueberfuehrung'].includes(String(t)) ? 25 : ['lkw_ce', 'lkw_ce_woche', 'fernfahrer'].includes(String(t)) ? 20 : null);
 });
 Deno.test('CE Tag: Honorar = Fahrersatz × Tage, nie Kundenpreis', () => {
   const s = createOfferSnapshot(job, a);
@@ -68,4 +70,34 @@ Deno.test('E-Mail enthält exakt die Zeilen der Bestätigungsseite', () => {
   const s = createOfferSnapshot(job, a);
   const html = renderOfferLines(s.job_lines!);
   for (const [l, v] of s.job_lines!) assert(html.includes(escapeOffer(l)) && html.includes(escapeOffer(v)));
+});
+
+// ---- Neue Regel für ab dem 02.12.2026 11:00 UTC eingegangene Aufträge ----
+const NEU = '2026-12-02T11:00:00Z';
+Deno.test('Neue Aufträge: Fernfahrer 450 €/Tag → 25 %, Fahrer 337,50 € je Tag; CE 349 €/Tag bleibt 20 %', () => {
+  const f = buildDriverOfferView({ ...job, created_at: NEU, tarif_type: 'fernfahrer' }, { ...a, rate_value: 450, end_date: '2026-11-06T00:00:00Z' });
+  assertEquals([f.mode, f.pct], ['binding', 25]);
+  assert(val(f.lines, 'Fahrerhonorar netto')!.endsWith('× 5 = 2.250,00 €'));
+  assertEquals(val(f.lines, 'Vermittlungsprovision'), '25 % = 562,50 € netto');
+  assertEquals(val(f.lines, 'Verbleibende Nettovergütung'), '1.687,50 €');
+  const ce = buildDriverOfferView({ ...job, created_at: NEU }, { ...a, rate_value: 349 });
+  assertEquals(val(ce.lines, 'Vermittlungsprovision'), '20 % = 209,40 € netto');
+  assertEquals(val(ce.lines, 'Verbleibende Nettovergütung'), '837,60 €');
+  assertEquals(createOfferSnapshot({ ...job, created_at: NEU, tarif_type: 'fernfahrer' }, { ...a, rate_value: 450 }).commission_pct, 25);
+});
+Deno.test('Neue Aufträge: Fernfahrer-Woche 2.121,06 € → 1.590,80 € Fahrer / 530,26 € Fahrerexpress, Summe centgenau', () => {
+  assertEquals(splitCommission(212106, 25), { driverCents: 159080, commissionCents: 53026 });
+  assertEquals(splitCommission(2301060, 25), { driverCents: 1725795, commissionCents: 575265 });
+  assertEquals(splitCommission(164500, 25), { driverCents: 123375, commissionCents: 41125 });
+  assertEquals(splitCommission(34900, 20), { driverCents: 27920, commissionCents: 6980 });
+  const w = buildDriverOfferView({ ...job, created_at: NEU, tarif_type: 'fernfahrer' }, { ...a, rate_type: 'weekly', rate_value: 2121.06, end_date: '2026-11-11T00:00:00Z' });
+  assertEquals(w.mode, 'binding');
+  assert(val(w.lines, 'Fahrerhonorar netto')!.endsWith('× 2 = 4.242,12 €'));
+  assertEquals(val(w.lines, 'Vermittlungsprovision'), '25 % = 1.060,53 € netto');
+  assertEquals(val(w.lines, 'Verbleibende Nettovergütung'), '3.181,59 €');
+});
+Deno.test('Altauftrag vom 02.12.2026 01:14 UTC (vor Stichtag): Fernfahrer bleibt bei 20 %', () => {
+  const v = buildDriverOfferView({ ...job, created_at: '2026-12-02T01:14:00Z', tarif_type: 'fernfahrer' }, { ...a, rate_value: 450, end_date: '2026-11-06T00:00:00Z' });
+  assertEquals(val(v.lines, 'Vermittlungsprovision'), '20 % = 450,00 € netto');
+  assertEquals(val(v.lines, 'Verbleibende Nettovergütung'), '1.800,00 €');
 });

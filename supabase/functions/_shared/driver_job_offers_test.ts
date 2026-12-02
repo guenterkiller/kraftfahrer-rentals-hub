@@ -158,9 +158,11 @@ Deno.test("nur freigegebener, passender, nicht abgelaufener und nicht zugeteilte
   assertStringIncludes(html, "netto für den Gesamteinsatz");
   assertStringIncludes(html, "Abrechnung:");
   assert(!html.includes("voraussichtliches Nettohonorar"));
-  assert(!html.includes("Hinweis zur Vergütung:"));
-  assert(!html.includes("1.645"));
-  assert(!html.toLowerCase().includes("provision"));
+  assertStringIncludes(html, 'data-testid="driver-compensation-nonbinding-note"');
+  assertStringIncludes(html, "Der Gesamtbetrag gilt bei vollständiger Ausführung des angefragten Auftrags. Die angefragten Einsatztage sind unverbindlich; abgerechnet werden die tatsächlich ausgeführten Einsatztage.");
+  assertStringIncludes(html, "Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt):</strong> 1.645,00 €");
+  assertStringIncludes(html, "Fahrerexpress-Anteil 25 %:</strong> − 411,25 €");
+  assertStringIncludes(html, "Ihr Netto-Fahreranteil (75 %):</strong> 1.233,75 €");
 });
 
 Deno.test("Anrede enthält Vor- und Nachname aus den Fahrerdaten", async () => {
@@ -281,28 +283,56 @@ const ceWeeks = (extra: Record<string, unknown> = {}) => job(JOB_ID, {
   ] }, ...extra,
 });
 
-Deno.test("CE-Woche 1.645 € Kundenpreis, 1 Woche: Box 1.316,00 € gesamt und je Woche, kein Kundenpreis", async () => {
+Deno.test("CE-Woche 1.645 € netto, 1 Woche (neuer Auftrag): 25 % → Box 1.233,75 € gesamt und je Woche, Auftragswert und Anteil ausgewiesen", async () => {
   const w = makeWorld();
   const result = await w.dispatch();
   assertEquals(result.invitesSent, 1);
   const html = w.mailAttempts[0].payload.html;
   assertStringIncludes(html, 'data-testid="driver-compensation-box"');
   assertStringIncludes(html, "Ihre Vergütung für diesen Auftrag");
-  assertStringIncludes(html, "1.316,00 €</p>");
-  assertStringIncludes(html, "<strong>1.316,00 €</strong> netto je Woche");
+  assertStringIncludes(html, "1.233,75 €</p>");
+  assertStringIncludes(html, "<strong>1.233,75 €</strong> netto je Woche");
   assert(html.indexOf("driver-compensation-box") < html.indexOf("Einsatzdetails"), "Box steht oben");
-  for (const leak of ["1.645", "Provision", "provision", "Vermittlungsanteil", "Marge"]) assert(!html.includes(leak), leak);
+  for (const leak of ["Marge", "TEST GmbH"]) assert(!html.includes(leak), leak);
 });
 
-Deno.test("CE-Woche 5 Wochen + 2 Resttage ohne Wochenende: 8.883 € Fahrleistung → 7.106,40 € netto, Provision genau einmal", async () => {
+Deno.test("CE-Woche 5 Wochen + 2 Resttage (neuer Auftrag): Wochen 25 %, Resttage 329 € 20 % → 6.695,15 € netto, Anteil 2.187,85 €, Summe 8.883,00 €", async () => {
   const w = makeWorld({ jobs: [ceWeeks()] });
   await w.dispatch();
   const html = w.mailAttempts[0].payload.html;
-  assertStringIncludes(html, "7.106,40 €");
-  assertStringIncludes(html, "5 Wochen (Mo–Fr): 6.580,00 € netto");
+  assertStringIncludes(html, "6.695,15 €</p>");
+  assertStringIncludes(html, "5 Wochen (Mo–Fr): 6.168,75 € netto");
   assertStringIncludes(html, "2 Einsatztage (Mo–Fr): 526,40 € netto");
+  assertStringIncludes(html, "Grundsatz: 1.233,75 € netto je Woche");
+  assertStringIncludes(html, "Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt):</strong> 8.883,00 €");
+  assertStringIncludes(html, "Fahrerexpress-Anteil 25 % / 20 % je Tarifposition:</strong> − 2.187,85 €");
+  assertStringIncludes(html, "Ihr Netto-Fahreranteil:</strong> 6.695,15 €");
+  assertEquals(888300 - 218785, 669515);
+});
+
+Deno.test("Altauftrag vor dem Stichtag (CE-Woche 5 Wochen + 2 Resttage): unverändert 20 % → 7.106,40 € netto", async () => {
+  const w = makeWorld({ jobs: [ceWeeks({ created_at: "2026-12-02T01:14:00Z" })] });
+  await w.dispatch();
+  const html = w.mailAttempts[0].payload.html;
+  assertStringIncludes(html, "7.106,40 €</p>");
   assertStringIncludes(html, "Grundsatz: 1.316,00 € netto je Woche");
-  for (const leak of ["1.645", "329,00", "8.883", "5.684"]) assert(!html.includes(leak), leak);
+  assertStringIncludes(html, "Fahrerexpress-Anteil 20 %:</strong> − 1.776,60 €");
+  assertStringIncludes(html, "Ihr Netto-Fahreranteil (80 %):</strong> 7.106,40 €");
+});
+
+Deno.test("Fernfahrer (neuer Auftrag): 10 Wochen × 2.121,06 € + 4 Tage × 450 € = 23.010,60 € → Fahrer 17.257,95 €, Fahrerexpress 5.752,65 €", async () => {
+  const w = makeWorld({ jobs: [job(JOB_ID, { tarif_type: "fernfahrer", tarif_netto: 450, tarif_unit: "je Einsatztag", zeitraum: "vom 03.06.2030 bis 15.08.2030",
+    kosten_uebersicht: { netto: 23010.6, positionen: [
+      { label: "Fernfahrer – Wochenpreis: 10 Wochen × 2.121,06 €", betrag: 21210.6 },
+      { label: "4 Einsatztage × 450,00 €", betrag: 1800 },
+    ] } })] });
+  await w.dispatch();
+  const html = w.mailAttempts[0].payload.html;
+  assertStringIncludes(html, "17.257,95 €</p>");
+  assertStringIncludes(html, "Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt):</strong> 23.010,60 €");
+  assertStringIncludes(html, "Fahrerexpress-Anteil 25 %:</strong> − 5.752,65 €");
+  assertStringIncludes(html, "Ihr Netto-Fahreranteil (75 %):</strong> 17.257,95 €");
+  assertStringIncludes(html, "Grundsatz: 337,50 € netto je Einsatztag");
 });
 
 Deno.test("Event 2 Tage × 489 €: 25 % → 733,50 € netto", async () => {
@@ -351,7 +381,7 @@ Deno.test("gebuchte Wochenendarbeit: Zuschlag als Fahrer-Nettobetrag ohne Kunden
   ] } })] });
   await w.dispatch();
   const html = w.mailAttempts[0].payload.html;
-  assertStringIncludes(html, "7.455,40 €");
+  assertStringIncludes(html, "7.044,15 €</p>");
   assertStringIncludes(html, "Sa, 08.06.2030: Tagessatz + 25 % Zuschlag: 349,00 € netto");
   assert(!html.includes("436,25"));
 });
@@ -380,7 +410,7 @@ const releaseWorld = (extra: WorldOptions = {}) => makeWorld({
   ...extra,
 });
 
-Deno.test("Freigabe: Angebot mit 7.106,40 € an alle echten Vertragsfahrer, Testfahrer und Fahrer ohne aktuelle Annahme ausgeschlossen", async () => {
+Deno.test("Freigabe: Angebot mit 6.695,15 € an alle echten Vertragsfahrer, Testfahrer und Fahrer ohne aktuelle Annahme ausgeschlossen", async () => {
   const w = releaseWorld();
   const r = await w.release();
   assertEquals(r.skipped, null);
@@ -389,9 +419,9 @@ Deno.test("Freigabe: Angebot mit 7.106,40 € an alle echten Vertragsfahrer, Tes
   assertEquals(r.contractDrivers, 2);
   assertEquals(w.mailAttempts.map((a) => a.payload.to[0]).sort(), ["driver2@example.invalid", "driver@example.invalid"]);
   for (const a of w.mailAttempts) {
-    assertStringIncludes(a.payload.html, "7.106,40 €");
+    assertStringIncludes(a.payload.html, "6.695,15 €</p>");
     assertStringIncludes(a.payload.html, "Unverbindliches Auftragsangebot");
-    for (const leak of ["1.645", "8.883", "Provision"]) assert(!a.payload.html.includes(leak), leak);
+    assertStringIncludes(a.payload.html, "Fahrerexpress-Anteil 25 % / 20 % je Tarifposition:</strong> − 2.187,85 €");
   }
   assertEquals(w.state.logs.filter((l) => l.status === "sent" && l.template === "driver_job_invite_post_approval").length, 2);
 });
