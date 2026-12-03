@@ -179,7 +179,7 @@ const PreiseUndAblauf = () => {
             {/* Vergleich zu Zeitarbeit */}
             <Card className="mb-12 border-green-200 bg-gradient-to-br from-green-50 to-white">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <CheckCircle className="h-6 w-6 text-green-600" />
                   Vorteile gegenüber klassischer Zeitarbeit
                 </CardTitle>
@@ -211,7 +211,7 @@ const PreiseUndAblauf = () => {
             {/* An- und Abfahrt */}
             <Card className="mb-12 border-red-200 bg-red-50/40">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Truck className="h-6 w-6 text-primary" />
                   An- und Abfahrt
                 </CardTitle>
@@ -236,7 +236,7 @@ const PreiseUndAblauf = () => {
             {/* Einsatzzeit-Definition */}
             <Card className="mb-12">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Clock className="h-6 w-6 text-primary" />
                   Einsatzzeit – was ist enthalten?
                 </CardTitle>
@@ -275,9 +275,9 @@ const PreiseUndAblauf = () => {
             {/* Mehrstundenregelung */}
             <Card className="mb-12 border-red-200 bg-red-50/40">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Clock className="h-6 w-6 text-primary" />
-                  Mehrstundenregelung
+                  Mehrstunden&shy;regelung
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-muted-foreground">
@@ -327,7 +327,7 @@ const PreiseUndAblauf = () => {
             {/* Fernverkehr */}
             <Card className="mb-12 border-green-200 bg-green-50/30">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Truck className="h-6 w-6 text-green-700" />
                   Fernverkehr – Definition
                 </CardTitle>
@@ -350,7 +350,7 @@ const PreiseUndAblauf = () => {
             {/* Langzeiteinsätze */}
             <Card className="mb-12 border-blue-200 bg-blue-50/30">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Clock className="h-6 w-6 text-blue-600" />
                   Langzeiteinsätze
                 </CardTitle>
@@ -365,9 +365,9 @@ const PreiseUndAblauf = () => {
             {/* Stornierungsregelungen */}
             <Card className="mb-12 border-red-200 bg-red-50/40">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <AlertCircle className="h-6 w-6 text-amber-600" />
-                  Stornierungsregelungen
+                  Stornierungs&shy;regelungen
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -437,7 +437,7 @@ const PreiseUndAblauf = () => {
             {/* Rechtliche Hinweise */}
             <Card className="mb-12 border-blue-200 bg-blue-50/50">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Shield className="h-6 w-6 text-blue-600" />
                   Rechtliche Hinweise
                 </CardTitle>
@@ -461,9 +461,9 @@ const PreiseUndAblauf = () => {
             {/* Zahlungsbedingungen */}
             <Card className="mb-12">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <Euro className="h-6 w-6 text-primary" />
-                  Zahlungsbedingungen
+                  Zahlungs&shy;bedingungen
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -487,9 +487,9 @@ const PreiseUndAblauf = () => {
             {/* Mini-AGB für Auftraggeber */}
             <Card className="mb-12 border-gray-300 bg-gray-50/50">
               <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
+                <CardTitle className="text-2xl flex items-center gap-2 hyphens-auto [overflow-wrap:anywhere]">
                   <FileText className="h-6 w-6 text-gray-700" />
-                  Allgemeine Vertragsbedingungen
+                  Allgemeine Vertrags&shy;bedingungen
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">

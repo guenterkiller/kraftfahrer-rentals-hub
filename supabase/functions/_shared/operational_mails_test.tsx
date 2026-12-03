@@ -13,6 +13,7 @@ import { createOfferSnapshot } from './binding-offer.ts';
 import { shortOfferLines, renderShortOffer, renderDriverCompensationBox, NET_LABEL } from './short-offer.ts';
 import { wrapDriverEmailHtml } from './email-templates/driver-html-shell.ts';
 import { buildCustomerAssignmentNotice } from '../send-customer-assignment-notice/notice.ts';
+import { CUSTOMER_TERMS_TEXT } from './customer-confirmation.ts';
 import { cancellationMail } from '../admin-cancel-job/cancellation.ts';
 import { confirmationHtml } from '../respond-invite/binding.ts';
 
@@ -106,12 +107,38 @@ Deno.test('Fahrtkosten-/Unterkunftshinweis nur in der Zuweisungsmail; gespeicher
     ['keine', 'Keine Übernachtung erforderlich.'],
   ] as const;
   for (const [option, erwartet] of faelle) {
-    const m = buildCustomerAssignmentNotice({ job: job('baumaschine', { unterkunft_option: option, unterkunft_obergrenze: option === 'fahrer_organisiert' ? 75 : null }), driverName: 'TEST Max Mustermann', driverPhone: '+49 000 FAHRER', zeitraum: '16.11.2026 – 20.11.2026', einsatzort: 'TEST-Ort 12345 Musterstadt' });
+    const m = buildCustomerAssignmentNotice({ job: job('lkw_ce', { unterkunft_option: option, unterkunft_obergrenze: option === 'fahrer_organisiert' ? 75 : null }), driverName: 'TEST Max Mustermann', driverPhone: '+49 000 FAHRER', zeitraum: '16.11.2026 – 20.11.2026', einsatzort: 'TEST-Ort 12345 Musterstadt' });
     const x = text(m.html);
     assert(x.includes(FAHRTKOSTEN_TEXT) && x.includes(UNTERKUNFTSHINWEIS), `${option}: Pflichthinweise fehlen`);
     assert(x.includes(`Bei der Buchung gewählte Unterkunftsoption: ${erwartet}`), `${option}: gespeicherte Option nicht korrekt wiedergegeben`);
     assert(m.text.includes(`Bei der Buchung gewählte Unterkunftsoption: ${erwartet}`), `${option}: Textversion weicht ab`);
   }
+
+  // Tarifabhängig: 489-€-Tarife mit gespeicherter Regelung „gestellt“ nennen die Hotelpflicht des Auftraggebers statt einer „gewählten Option“.
+  const HOTEL_489 = 'Hinweis zur Unterkunft: Bei allen Einsätzen zum Tagessatz von 489,00 € netto (Baumaschinenführer / Mischmeister / Spezialfahrzeuge sowie Event- und Tourneeeinsätze) stellt und bezahlt der Auftraggeber die erforderliche Hotelunterkunft.';
+  const notiz = (t: string, o: Record<string, unknown> = {}) => buildCustomerAssignmentNotice({ job: job(t, o), driverName: 'TEST Max Mustermann', driverPhone: '+49 000 FAHRER', zeitraum: '16.11.2026 – 20.11.2026', einsatzort: 'TEST-Ort 12345 Musterstadt' });
+  for (const t of ['event', 'baumaschine']) {
+    const m = notiz(t, { unterkunft_option: 'gestellt' });
+    for (const x of [text(m.html), m.text]) {
+      assert(x.includes(HOTEL_489) && !x.includes('gewählten Option') && !x.includes('Bei der Buchung gewählte Unterkunftsoption:'), `${t}: Hotel durch Auftraggeber ohne Optionsverweis`);
+      assert(x.includes(FAHRTKOSTEN_TEXT) && !INTERN.test(x), `${t}: Fahrtkosten bleiben, keine internen Angaben`);
+    }
+  }
+  // Bestandsschutz: ältere Baumaschinen-Anfrage mit anderer oder ohne gespeicherte Option behält den allgemeinen Hinweis.
+  for (const o of [{ unterkunft_option: 'fahrer_organisiert', unterkunft_obergrenze: 75 }, { unterkunft_option: 'keine' }, {}]) {
+    const x = text(notiz('baumaschine', o).html);
+    assert(x.includes(UNTERKUNFTSHINWEIS) && !x.includes(HOTEL_489), 'Altbestand Baumaschine: allgemeiner Hinweis unverändert');
+  }
+  // Fernfahrer: Führerhaus-/Hotelregel nur mit der vom Auftraggeber bestätigten Fassung, sonst unverändert.
+  const FF = 'ist grundsätzlich die Übernachtung im Führerhaus vorgesehen';
+  const FF_HOTEL = 'insbesondere für die regelmäßige wöchentliche Ruhezeit von mindestens 45 Stunden, bezahlt der Auftraggeber die Kosten';
+  const neu = notiz('fernfahrer', { customer_terms_text: CUSTOMER_TERMS_TEXT });
+  for (const x of [text(neu.html), neu.text]) assert(x.includes(FF) && x.includes(FF_HOTEL) && !x.includes('gewählten Option'), 'Fernfahrer neu: Führerhaus und zwingendes Hotel durch Auftraggeber');
+  for (const o of [{}, { customer_terms_text: 'Vermittlungsbedingungen für Auftraggeber (frühere Fassung)' }]) {
+    const x = text(notiz('fernfahrer', o).html);
+    assert(x.includes(UNTERKUNFTSHINWEIS) && !x.includes(FF_HOTEL), 'Fernfahrer-Altauftrag: keine nachträgliche Hotelregel');
+  }
+  assert(text(notiz('lkw_ce', { unterkunft_option: 'gestellt', customer_terms_text: CUSTOMER_TERMS_TEXT }).html).includes(UNTERKUNFTSHINWEIS), 'CE unverändert');
 
   for (const gespeicherteOption of [undefined, 'unbekannt']) {
     const m = buildCustomerAssignmentNotice({ job: job('lkw_ce_woche', { unterkunft_option: gespeicherteOption }), driverName: 'TEST Max Mustermann', driverPhone: '+49 000 FAHRER', zeitraum: '16.11.2026 – 20.11.2026', einsatzort: 'TEST-Ort 12345 Musterstadt' });

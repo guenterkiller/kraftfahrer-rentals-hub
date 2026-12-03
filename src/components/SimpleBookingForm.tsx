@@ -658,7 +658,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   </div>
                 </div>
 
-                <fieldset>
+                <fieldset className="min-w-0">
                   <legend className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Benötigter Fahrertyp / Qualifikation *</legend>
                   {isUeberfuehrung ? (
                     <div className="rounded-lg border bg-card p-4" aria-live="polite">
@@ -771,7 +771,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   {/* Kompakte Tarifvorschau zur gewählten Tarifkarte */}
                   {!isUeberfuehrung && fahrzeugtyp && !tarif.needsReview && (
                     <div
-                      className="mt-4 rounded-lg border border-orange-200 bg-orange-50/60 p-3 text-sm text-orange-900"
+                      className="mt-4 rounded-lg border border-orange-200 bg-orange-50/60 p-3 text-sm text-orange-900 break-words"
                       aria-live="polite"
                     >
                       {isEventTarif ? (
@@ -1236,12 +1236,12 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
 
                 <Button 
                   type="submit" 
-                  className={`w-full bg-green-600 hover:bg-green-700 text-lg py-6${isUeberfuehrung ? ' h-auto min-h-16 whitespace-normal' : ''}`}
+                  className={`w-full bg-green-600 hover:bg-green-700 text-lg py-6 max-sm:h-auto max-sm:whitespace-normal${isUeberfuehrung ? ' h-auto min-h-16 whitespace-normal' : ''}`}
                   disabled={loading || submitted || !agreedToConditions || !fahrzeugtyp}
                   aria-describedby="form-description"
                 >
                    {loading ? "Wird gesendet..." : (
-                    <div className="text-center">
+                    <div className="text-center min-w-0 [overflow-wrap:anywhere]">
                       <div>Fahreranfrage senden</div>
                       <div className="text-sm opacity-90">{
                         isUeberfuehrung
