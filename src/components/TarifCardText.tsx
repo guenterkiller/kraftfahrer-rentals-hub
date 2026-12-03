@@ -1,5 +1,6 @@
 import type { TarifText } from "@/lib/tarifTexte";
-import { PREISKARTEN_HINWEIS, PREISKARTEN_LINK_TEXT } from "@/lib/tarifTexte";
+import { PREISKARTEN_HINWEIS, PREISKARTEN_LINK_TEXT, FERNVERKEHR_WOCHENARBEITSZEIT_HINWEIS } from "@/lib/tarifTexte";
+import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
 
 interface TarifCardTextProps {
@@ -7,6 +8,8 @@ interface TarifCardTextProps {
   amountClassName?: string;
   unitClassName?: string;
   detailClassName?: string;
+  /** Stichpunkte der Preiskarte; ersetzt Kurzzeilen und den Rechtshinweis (dieser steht dann gemeinsam unter den Karten). */
+  points?: readonly string[];
 }
 
 /**
@@ -19,15 +22,34 @@ const TarifCardText = ({
   amountClassName = "text-4xl font-bold text-foreground",
   unitClassName = "text-sm font-medium text-foreground",
   detailClassName = "text-xs text-muted-foreground",
+  points,
 }: TarifCardTextProps) => (
   <>
     <div className={amountClassName}>{tarif.amount}</div>
     <p className={unitClassName}>{tarif.cardUnit}</p>
-    {tarif.cardLines.map((d) => (
-      <p key={d} className={detailClassName}>{d}</p>
-    ))}
-    {tarif.legalNote && <p className={detailClassName}>{tarif.legalNote}</p>}
+    {points ? (
+      <ul className={`${detailClassName} space-y-1.5 pt-2 text-left`}>
+        {points.map((d) => (
+          <li key={d} className="flex gap-1.5">
+            <Check className="h-3.5 w-3.5 mt-0.5 shrink-0 text-green-700" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{d}</span>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <>
+        {tarif.cardLines.map((d) => (
+          <p key={d} className={detailClassName}>{d}</p>
+        ))}
+        {tarif.legalNote && <p className={detailClassName}>{tarif.legalNote}</p>}
+      </>
+    )}
   </>
+);
+
+/** Gemeinsamer Rechtshinweis unter den Preiskarten (statt nur in der Fernfahrerkarte). */
+export const PreiskartenRechtshinweis = ({ className = "" }: { className?: string }) => (
+  <p className={`text-xs text-muted-foreground ${className}`}>{FERNVERKEHR_WOCHENARBEITSZEIT_HINWEIS}</p>
 );
 
 /** Einmaliger Hinweis oberhalb aller Preiskarten. */

@@ -5,8 +5,8 @@ import { Check, Droplets } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useGoToBooking, BOOKING_LINK } from "@/lib/bookingNavigation";
 
-import TarifCardText, { PreiskartenHinweis, PreiskartenDetailsLink } from "@/components/TarifCardText";
-import { TARIF_TEXTE, tarifTitel } from "@/lib/tarifTexte";
+import TarifCardText, { PreiskartenHinweis, PreiskartenDetailsLink, PreiskartenRechtshinweis } from "@/components/TarifCardText";
+import { TARIF_TEXTE, tarifTitel, PREISKARTEN_PUNKTE, PREISKARTE_EVENT_ZUSATZ } from "@/lib/tarifTexte";
 
 const ProductCards = () => {
   const scrollToForm = useGoToBooking();
@@ -30,9 +30,10 @@ const ProductCards = () => {
               <h3 className="text-base font-semibold leading-tight break-words hyphens-auto text-foreground">LKW-Fahrer CE</h3>
             </CardHeader>
             <CardContent className="flex flex-col flex-1 pt-0 text-center">
-              <div className="mb-4 pb-4 border-b border-border space-y-2">
+              <div className="mb-4 pb-4 border-b border-border space-y-2 flex-1">
                 <TarifCardText
                       tarif={TARIF_TEXTE.lkw_ce}
+                      points={PREISKARTEN_PUNKTE.lkw_ce}
                       amountClassName="text-4xl font-bold text-foreground"
                       unitClassName="text-sm font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -56,9 +57,10 @@ const ProductCards = () => {
               <h3 className="text-base font-semibold leading-tight break-words hyphens-auto text-foreground">LKW-Fahrer CE – Wochenpreis</h3>
             </CardHeader>
             <CardContent className="flex flex-col flex-1 pt-0 text-center">
-              <div className="mb-4 pb-4 border-b border-border space-y-2">
+              <div className="mb-4 pb-4 border-b border-border space-y-2 flex-1">
                 <TarifCardText
                       tarif={TARIF_TEXTE.lkw_ce_woche}
+                      points={PREISKARTEN_PUNKTE.lkw_ce_woche}
                       amountClassName="text-4xl font-bold text-foreground"
                       unitClassName="text-sm font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -79,9 +81,10 @@ const ProductCards = () => {
               <h3 className="text-base font-semibold leading-tight break-words hyphens-auto text-foreground">Fernfahrer-Pauschale</h3>
             </CardHeader>
             <CardContent className="flex flex-col flex-1 pt-0 text-center">
-              <div className="mb-4 pb-4 border-b border-border space-y-2">
+              <div className="mb-4 pb-4 border-b border-border space-y-2 flex-1">
                 <TarifCardText
                       tarif={TARIF_TEXTE.fernfahrer}
+                      points={PREISKARTEN_PUNKTE.fernfahrer}
                       amountClassName="text-4xl font-bold text-foreground"
                       unitClassName="text-sm font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -100,11 +103,13 @@ const ProductCards = () => {
           <Card className="bg-card border border-border border-t-4 border-t-orange-500 hover:shadow-lg transition-shadow flex flex-col h-full">
             <CardHeader className="pb-2 min-h-[64px]">
               <h3 className="text-sm font-semibold leading-tight break-words hyphens-none text-foreground">{tarifTitel(TARIF_TEXTE.baumaschine.name)}</h3>
+              <p className="text-xs font-medium text-orange-800">{PREISKARTE_EVENT_ZUSATZ}</p>
             </CardHeader>
             <CardContent className="flex flex-col flex-1 pt-0 text-center">
-              <div className="mb-4 pb-4 border-b border-border space-y-2">
+              <div className="mb-4 pb-4 border-b border-border space-y-2 flex-1">
                 <TarifCardText
                       tarif={TARIF_TEXTE.baumaschine}
+                      points={PREISKARTEN_PUNKTE.baumaschine}
                       amountClassName="text-4xl font-bold text-foreground"
                       unitClassName="text-sm font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -114,12 +119,14 @@ const ProductCards = () => {
                 onClick={scrollToForm}
                 className="w-full h-11 text-xs sm:text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white mt-auto whitespace-normal leading-tight px-2"
               >
-                Baumaschinen / Mischmeister anfragen
+                Baumaschinen / Spezial / Event anfragen
               </Button>
             </CardContent>
           </Card>
 
         </div>
+
+        <PreiskartenRechtshinweis className="max-w-7xl mx-auto mt-6 px-1" />
 
         <PreiskartenDetailsLink className="mt-8" />
 

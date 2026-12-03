@@ -136,6 +136,48 @@ export const FERNVERKEHR_WOCHENARBEITSZEIT_HINWEIS =
   'Gesetzliche Wochenarbeitszeit im Fernverkehr: Die Arbeitszeit beträgt grundsätzlich maximal 48 Stunden pro Woche. Eine Verlängerung auf bis zu 60 Stunden ist zulässig, sofern innerhalb von vier Kalendermonaten durchschnittlich 48 Wochenstunden nicht überschritten werden. Die gesetzlichen Lenk-, Ruhe- und Pausenzeiten sind einzuhalten.';
 (TARIF_TEXTE.fernfahrer as TarifText).legalNote = FERNVERKEHR_WOCHENARBEITSZEIT_HINWEIS;
 
+/**
+ * Kompakte Stichpunkte für die vier Preiskarten auf der Startseite und im Buchungsformular.
+ * Nur bereits veröffentlichte Werte; die 489-€-Karte nennt beide Varianten mit ihren unterschiedlichen Zuschlägen.
+ */
+export const PREISKARTEN_PUNKTE = {
+  lkw_ce: [
+    'Fahrerdienstleistung mit Führerscheinklasse CE',
+    'Bis zu 9 Stunden Einsatzzeit',
+    'Mehrstunden: 45,00 € netto je angefangene Stunde',
+    'Samstag +25 %, Sonntag und Feiertag +50 %',
+    'Zuzüglich An- und Abfahrt gemäß Konditionen',
+  ],
+  lkw_ce_woche: [
+    'Montag bis Freitag',
+    'Bis zu 9 Stunden Einsatzzeit je Einsatztag',
+    'Mehrstunden: 45,00 € netto je angefangene Stunde',
+    'Samstage, Sonntage und Feiertage sind nicht enthalten',
+    'Zuzüglich An- und Abfahrt gemäß Konditionen',
+  ],
+  fernfahrer: [
+    'Nationaler und grenzüberschreitender Fernverkehr',
+    'Wochenpreis: 2.121,06 € netto für je 5 abrechenbare Einsatztage',
+    'Keine Samstags-, Sonntags- oder Feiertagszuschläge, keine Mehrstundenabrechnung',
+    'Zulässige, fahrtechnisch bedingte Übernachtung im geeigneten Führerhaus',
+    'Zwingend erforderliches Hotel bezahlt der Auftraggeber',
+  ],
+  baumaschine: [
+    'Bis zu 8 Stunden Einsatzzeit je Einsatztag',
+    'Mehrarbeit: 60,00 € netto je angefangene Stunde',
+    'Erforderliche Hotelunterkunft stellt und bezahlt der Auftraggeber',
+    'Baumaschinen, Mischmeister, Spezialfahrzeuge: Samstag +25 %, Sonntag und Feiertag +50 %',
+    'Showtruck, Event, Konzerttournee, Messe, Roadshow: keine Wochenend- und Feiertagszuschläge; Zusatzarbeiten nur nach ausdrücklicher Vereinbarung',
+  ],
+} as const;
+
+/** Zusatzzeile unter dem Titel der 489-€-Karte, damit Veranstalter ihre Karte erkennen. */
+export const PREISKARTE_EVENT_ZUSATZ = 'Auch für Showtruck-, Event- und Tourneeeinsätze';
+
+/** Hinweis an der Kategorieauswahl im Buchungsformular für Veranstalter. */
+export const EVENT_KATEGORIE_HINWEIS =
+  'Showtruck, Event, Konzerttournee, Messe, Roadshow: Bitte diese Kategorie wählen und danach in der Auswahlliste die passende Eventtätigkeit auswählen – nicht nur im Freitext nennen.';
+
 export type TarifTextKey = keyof typeof TARIF_TEXTE;
 
 /** Kompakte Einzeiler für Auswahllisten (Preis + enthaltene Einsatzzeit). */

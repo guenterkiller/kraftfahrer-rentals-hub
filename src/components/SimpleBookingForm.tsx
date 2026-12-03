@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { CUSTOMER_TERMS_VERSION, CUSTOMER_CONFIRMATION_TEXT } from '@/lib/customerConfirmation';
 import { EVENT_TAETIGKEITEN } from '@/lib/eventTaetigkeiten';
 import { scrollToBookingForm } from "@/lib/bookingNavigation";
-import TarifCardText, { PreiskartenHinweis } from "@/components/TarifCardText";
-import { TARIF_TEXTE, tarifKurz, tarifTitel, EVENT_PREISANZEIGE } from "@/lib/tarifTexte";
+import TarifCardText, { PreiskartenHinweis, PreiskartenRechtshinweis } from "@/components/TarifCardText";
+import { TARIF_TEXTE, tarifKurz, tarifTitel, EVENT_PREISANZEIGE, PREISKARTEN_PUNKTE, PREISKARTE_EVENT_ZUSATZ, EVENT_KATEGORIE_HINWEIS } from "@/lib/tarifTexte";
 import { Car, ShieldAlert, Construction } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -465,7 +465,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
               </div>
 
               {/* Pricing Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3 items-stretch">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3 items-stretch">
                 <Card className="bg-card border border-border border-t-4 border-t-red-600 flex flex-col h-full">
                   <CardHeader className="pb-2 px-3 pt-3 min-h-[52px]">
                     <CardTitle className="text-sm lg:text-base font-semibold leading-tight break-words hyphens-auto">LKW-Fahrer CE</CardTitle>
@@ -473,6 +473,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   <CardContent className="space-y-1 px-3 pb-3 text-center flex-1">
                     <TarifCardText
                       tarif={TARIF_TEXTE.lkw_ce}
+                      points={PREISKARTEN_PUNKTE.lkw_ce}
                       amountClassName="text-2xl font-bold text-foreground"
                       unitClassName="text-xs font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -490,6 +491,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   <CardContent className="space-y-1 px-3 pb-3 text-center flex-1">
                     <TarifCardText
                       tarif={TARIF_TEXTE.lkw_ce_woche}
+                      points={PREISKARTEN_PUNKTE.lkw_ce_woche}
                       amountClassName="text-2xl font-bold text-foreground"
                       unitClassName="text-xs font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -504,6 +506,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   <CardContent className="space-y-1 px-3 pb-3 text-center flex-1">
                     <TarifCardText
                       tarif={TARIF_TEXTE.fernfahrer}
+                      points={PREISKARTEN_PUNKTE.fernfahrer}
                       amountClassName="text-2xl font-bold text-foreground"
                       unitClassName="text-xs font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -514,10 +517,12 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                 <Card className="bg-card border border-border border-t-4 border-t-orange-500 flex flex-col h-full">
                   <CardHeader className="pb-2 px-3 pt-3 min-h-[52px]">
                     <CardTitle className="text-xs lg:text-sm font-semibold leading-tight break-words hyphens-none">{tarifTitel(TARIF_TEXTE.baumaschine.name)}</CardTitle>
+                    <p className="text-xs font-medium text-orange-800">{PREISKARTE_EVENT_ZUSATZ}</p>
                   </CardHeader>
                   <CardContent className="space-y-1 px-3 pb-3 text-center flex-1">
                     <TarifCardText
                       tarif={TARIF_TEXTE.baumaschine}
+                      points={PREISKARTEN_PUNKTE.baumaschine}
                       amountClassName="text-2xl font-bold text-foreground"
                       unitClassName="text-xs font-medium text-foreground"
                       detailClassName="text-xs text-muted-foreground"
@@ -525,6 +530,8 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   </CardContent>
                 </Card>
               </div>
+
+              <PreiskartenRechtshinweis className="mb-3" />
 
               {/* Details Link */}
               <div className="text-center mb-6">
@@ -763,6 +770,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                       <div className="text-xs text-muted-foreground pl-8">
                         z. B. {SPEZIALFAHRZEUG_BEISPIELE.join(' · ')}
                       </div>
+                      <div className="text-xs font-medium text-orange-900 pl-8">{EVENT_KATEGORIE_HINWEIS}</div>
                     </label>
                   </div>
                   </>)}
