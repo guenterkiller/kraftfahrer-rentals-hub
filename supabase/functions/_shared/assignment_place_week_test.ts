@@ -21,13 +21,37 @@ Deno.test('Vollständige Auftraggeberanschrift ist Standard-Treffpunkt', () => {
   assert(snap.job_lines!.some(([l, v]: [string, string]) => l === 'Einsatzort / Treffpunkt (vom Auftraggeber bestätigt)' && v === FULL));
 });
 
-Deno.test('Abweichender Treffpunkt aus Notiz geht in verbindlichen Text', () => {
-  const note = 'Treffpunkt Tor 3, Industriestraße 12, 66333 Völklingen';
-  const a = asg(note, 22);
-  assertEquals(issues(job, a), []);
-  const snap = createOfferSnapshot(job, a);
-  assert(snap.job_lines!.some(([l, v]: [string, string]) => l.startsWith('Einsatzort / Treffpunkt') && v === note));
-  assert(!snap.job_lines!.some(([, v]: [string, string]) => v === FULL));
+Deno.test('Gekennzeichneter Treffpunkt aus Notiz geht in verbindlichen Text; nur die Ortszeile', () => {
+  const ORT = 'Tor 3, Industriestraße 12, 66333 Völklingen';
+  for (const note of [`Treffpunkt: ${ORT}`, `Einsatzort: ${ORT}`, `Einsatzanschrift: ${ORT}`, `Arbeitsbeginn 7 Uhr, Sicherheitsschuhe mitbringen\nTreffpunkt: ${ORT}\nRückruf unter 0171 1234567`]) {
+    const a = asg(note, 22);
+    assertEquals(resolvedPlace(job, a), { place: ORT, source: 'note' });
+    assertEquals(issues(job, a), []);
+    const snap = createOfferSnapshot(job, a);
+    assert(snap.job_lines!.some(([l, v]: [string, string]) => l === 'Einsatzort / Treffpunkt (vom Auftraggeber bestätigt)' && v === ORT));
+    assert(!snap.job_lines!.some(([l, v]: [string, string]) => l.startsWith('Einsatz') && /Arbeitsbeginn|Rückruf|^Treffpunkt/.test(v)), 'übrige Notizzeilen und Kennzeichnung nie als Ort');
+  }
+});
+
+Deno.test('Gewöhnliche Notiz mit Zahlen verdrängt nie die Anschrift', () => {
+  const NOTIZEN = ['Arbeitsbeginn 7 Uhr, Sicherheitsschuhe mitbringen', 'Rückruf unter 0171 1234567 erbeten', 'Schicht 2, Meldung beim Pförtner', 'Fahrer hat 2 Jahre Erfahrung mit Kran',
+    'Treffpunkt Tor 3, Industriestraße 12, 66333 Völklingen', 'Treffpunkt: nach Absprache', 'Treffpunkt: siehe Mail vom 3.12.', 'Bitte am Treffpunkt: Tor 3, Industriestraße 12 melden'];
+  for (const note of NOTIZEN) {
+    const a = asg(note, 22);
+    assertEquals(resolvedPlace(job, a), { place: FULL, source: 'customer' }, note);
+    assertEquals(issues(job, a), []);
+    const snap = createOfferSnapshot(job, a);
+    assert(snap.job_lines!.some(([l, v]: [string, string]) => l === 'Einsatzort / Treffpunkt (vom Auftraggeber bestätigt)' && v === FULL), note);
+  }
+  // Gespeicherter konkreter Einsatzort hat Vorrang vor der Auftraggeberanschrift und bleibt trotz Notiz.
+  const j = { ...job, einsatzort: 'Hafenstraße 12, Tor 3, 66333 Völklingen' };
+  assertEquals(resolvedPlace(j, asg(NOTIZEN[0], 22, {}, j)), { place: j.einsatzort, source: 'einsatzort' });
+  // Ohne gültige Anschrift sperrt eine gewöhnliche Notiz weiterhin, statt als Ort durchzugehen.
+  const leer = { ...job, customer_house_number: '' };
+  for (const note of NOTIZEN.slice(0, 4)) assert(agreementErrors(leer, asg(note, 22, {}, leer)).some((e) => e.startsWith('Konkrete Einsatzanschrift')), note);
+  // Früher gespeicherte Vereinbarung, deren Ort aus einer ungekennzeichneten Notiz stammte: wird nicht umgedeutet, sondern gesperrt.
+  const alt = asg('', 22); alt.admin_note = agreementNote(NOTIZEN[0], { rate: 329, unit: 'daily', units: 22, place: NOTIZEN[0], remunerationConfirmed: true, placeConfirmed: true });
+  assert(agreementErrors(job, alt).some((e) => e.startsWith('Einsatz-/Treffpunkt der Zuweisung stimmt nicht')));
 });
 
 Deno.test('Ohne vollständige Anschrift und ohne Treffpunkt bleibt Sperre', () => {

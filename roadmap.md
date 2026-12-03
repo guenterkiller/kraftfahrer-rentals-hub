@@ -1,3 +1,5 @@
+# Ortserkennung bei der Zuweisung (03.12.2026)
+- [x] Nur gekennzeichnete Notizzeile (Treffpunkt:/Einsatzort:/Einsatzanschrift:) gilt als abweichender Ort; 275 Server-, 289 Website-Tests, Build und Exportprüfung bestanden. Kein Deploy/Upload; echte Adminprüfung offen.
 # PowerShell-Auslieferungsprüfung (26.11.2026)
 - [x] GitHub main 9b180310 einschließlich 8102377d: 716 versionierte Dateien bytegleich; beide GitHub-Actions-Läufe erfolgreich. Frisches npm ci, Build, 22/22 Validator und vollständiger PowerShell-7.7-Linux-Export nach kraftfahrer-fertig bestanden; kritische Dateien und Apache-Identität geprüft. Nur Erfolgsmeldung hinter Bereinigung verschoben, acht PowerShell-Schutztests ergänzt und in vorhandene CI aufgenommen; 18 Skript-/Exporttests und 35 isolierte Registrierungsprüfungen bestanden. Alter Bereinigungsfehler reproduziert. Keine Website-/Backendänderung, Veröffentlichung, Mails oder Uploads. Windows 5.1/Desktop nicht ausgeführt; GitHub-Sync des neuen Abschlusscommits nach Rundenende noch zu prüfen.
 # Fahrerregistrierung: zwei Pflicht-Checkboxen und Verfügbarkeit (26.11.2026)

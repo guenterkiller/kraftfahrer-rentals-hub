@@ -585,7 +585,7 @@ export function AdminAssignmentDialog({
                   <strong data-testid="assignment-place">{assignmentPlace ? assignmentPlace.place : "nicht bestimmbar – vollständige Auftraggeberanschrift fehlt"}</strong>
                   {assignmentPlace?.source === "customer" && " (vollständige Auftraggeberanschrift)"}
                   {assignmentPlace?.source === "note" && " (abweichender Treffpunkt aus der Notiz)"}
-                  . Abweichenden Treffpunkt mit Straße/Hausnummer oder Tor/Ladepunkt und Ort bitte in die Notiz eintragen.
+                  . Abweichenden Treffpunkt bitte in der Notiz als eigene Zeile eintragen, beginnend mit „Treffpunkt:“ und mit Straße/Hausnummer oder Tor/Ladepunkt und Ort. Sonstige Notizen ändern den Ort nicht.
                 </p>
               </div>
               

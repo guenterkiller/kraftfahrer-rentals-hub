@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { agreementNote, agreementErrors } from '../offerReadiness';
+import { agreementNote, agreementErrors, resolvedPlace } from '../offerReadiness';
 import { buildDriverOfferView } from '../driverOfferRemuneration';
 
 // Bestandsauftrag vor dem Stichtag 02.12.2026 (20 %).
@@ -20,6 +20,19 @@ describe('Versandfreigabe', () => {
   it('bloßer Zeitraum ohne ausdrückliche Vereinbarung sperrt', () => expect(agreementErrors(job, assignment({ admin_note: '' })).length).toBeGreaterThan(0));
   it('fehlender Einsatzort sperrt auch bei vorhandener Firmenanschrift', () => expect(agreementErrors({ ...job, einsatzort: '', customer_street: 'Firmenstraße 1' }, assignment()).length).toBeGreaterThan(0));
   it('unbestätigter Treffpunkt sperrt', () => expect(agreementErrors(job, assignment({}, { placeConfirmed: false })).length).toBeGreaterThan(0));
+  it('gewöhnliche Notiz mit Zahlen ist nie ein Ort; nur gekennzeichnete Zeile zählt', () => {
+    const kunde = { einsatzort: 'Musterstadt', company: 'TEST GmbH', customer_name: 'TEST Kunde', customer_street: 'Musterstraße', customer_house_number: '5', customer_postal_code: '12345', customer_city: 'Musterstadt' };
+    const voll = 'TEST GmbH, TEST Kunde, Musterstraße 5, 12345 Musterstadt';
+    for (const admin_note of ['Arbeitsbeginn 7 Uhr, Sicherheitsschuhe mitbringen', 'Rückruf unter 0171 1234567', 'Schicht 2', 'Schicht 2, Meldung beim Pförtner', 'Treffpunkt Tor 3, Industriestraße 12, 12345 Musterstadt']) {
+      expect(resolvedPlace(kunde, { admin_note })).toEqual({ place: voll, source: 'customer' });
+      expect(resolvedPlace(job, { admin_note })).toEqual({ place: job.einsatzort, source: 'einsatzort' });
+      expect(resolvedPlace({ ...kunde, customer_house_number: '' }, { admin_note })).toBeNull();
+    }
+    for (const marke of ['Treffpunkt', 'Einsatzort', 'Einsatzanschrift'])
+      expect(resolvedPlace(kunde, { admin_note: `Arbeitsbeginn 7 Uhr\n${marke}: Tor 3, Industriestraße 12, 12345 Musterstadt\nSchicht 2` }))
+        .toEqual({ place: 'Tor 3, Industriestraße 12, 12345 Musterstadt', source: 'note' });
+    expect(resolvedPlace(kunde, { admin_note: 'Treffpunkt: nach Absprache' })).toEqual({ place: voll, source: 'customer' });
+  });
   it('Platzhalter und bloße Stadt sperren', () => {
     for (const einsatzort of ['nicht erfasst', 'nicht bestätigt 12345 Musterstadt', '12345 Musterstadt'])
       expect(agreementErrors({ ...job, einsatzort }, assignment()).length).toBeGreaterThan(0);

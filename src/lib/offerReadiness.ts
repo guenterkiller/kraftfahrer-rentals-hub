@@ -39,12 +39,24 @@ export function customerAddress(job: Data): string | null {
 }
 
 /**
- * Einsatz-/Treffpunkt für die Zuweisung: konkreter abweichender Treffpunkt aus der Notiz hat Vorrang,
+ * Abweichender Ort aus der Notiz: nur eine ausdrücklich mit „Treffpunkt:“, „Einsatzort:“ oder „Einsatzanschrift:“
+ * beginnende Zeile mit konkreter Anschrift; übernommen wird nur diese Angabe. Sonstiger Freitext ist nie ein Ort.
+ */
+export function notePlace(assignment: Data): string | null {
+  for (const line of noteText(assignment).split('\n')) {
+    const marked = line.trim().match(/^(?:treffpunkt|einsatzort|einsatzanschrift)\s*:\s*(.+)$/i);
+    if (marked && concretePlace(marked[1])) return marked[1].trim();
+  }
+  return null;
+}
+
+/**
+ * Einsatz-/Treffpunkt für die Zuweisung: ausdrücklich gekennzeichneter abweichender Treffpunkt aus der Notiz hat Vorrang,
  * sonst konkret gespeicherter Einsatzort, sonst die vollständige Auftraggeberanschrift. Fehlt alles: null (Sperre).
  */
 export function resolvedPlace(job: Data, assignment: Data): { place: string; source: 'note' | 'einsatzort' | 'customer' } | null {
-  const note = noteText(assignment);
-  if (concretePlace(note)) return { place: note, source: 'note' };
+  const note = notePlace(assignment);
+  if (note) return { place: note, source: 'note' };
   const stored = String(job?.einsatzort ?? '').trim();
   if (concretePlace(stored)) return { place: stored, source: 'einsatzort' };
   const address = customerAddress(job);
@@ -63,7 +75,7 @@ export function agreementErrors(job: Data, assignment: Data): string[] {
   if (!a || !Number.isFinite(a.units) || a.units <= 0 || (assignment.rate_type !== 'hourly' && !Number.isInteger(a.units)))
     errors.push('Anzahl der tatsächlich vereinbarten vergüteten Einheiten ergänzen.');
   const place = resolvedPlace(job, assignment);
-  if (!place) errors.push('Konkrete Einsatzanschrift oder eindeutig bezeichneten Treffpunkt ergänzen (vollständige Auftraggeberanschrift fehlt; abweichenden Treffpunkt mit Straße/Hausnummer oder Tor/Ladepunkt und Ort in die Notiz eintragen).');
+  if (!place) errors.push('Konkrete Einsatzanschrift oder eindeutig bezeichneten Treffpunkt ergänzen (vollständige Auftraggeberanschrift fehlt; abweichenden Treffpunkt in der Notiz als eigene Zeile „Treffpunkt: …“ mit Straße/Hausnummer oder Tor/Ladepunkt und Ort eintragen).');
   else if (!a || a.placeConfirmed !== true || a.place !== place.place)
     errors.push('Einsatz-/Treffpunkt der Zuweisung stimmt nicht mit der gespeicherten Anschrift bzw. dem Notiz-Treffpunkt überein.');
   return errors;
