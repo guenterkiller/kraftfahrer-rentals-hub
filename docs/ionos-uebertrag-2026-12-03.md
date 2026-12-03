@@ -41,7 +41,7 @@ Empfohlener Ablauf in einer ruhigen Zeit (abends oder am Wochenende), Dauer der 
 5. Formular auf `/lkw-fahrer-buchen` neu laden und Tarifauswahl prüfen; eine echte Testanfrage nur nach eigener Entscheidung.
 6. Rückweg: alter Website-Ordner zurück und Funktionen auf den vorherigen Stand – beides gemeinsam.
 
-### Bereitzustellende Funktionen (Stand b231dcfc: 13; mit der Ortskorrektur zusätzlich `admin-preview-binding-offer`, siehe Abschlussmeldung)
+### Bereitzustellende Funktionen (13, unverändert auch nach der Ortskorrektur der Zuweisung)
 
 `submit-fahrer-anfrage`, `send-fahrer-anfrage-email`, `send-customer-assignment-notice`, `send-customer-assignment-notice-test`, `respond-invite`, `driver-contract`, `send-driver-confirmation`, `admin-assign-driver`, `admin-approve-job`, `approve-driver-and-send-jobs`, `broadcast-job-to-drivers`, `send-driver-newsletter`, `driver-info-newsletter`.
 
