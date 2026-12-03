@@ -8,11 +8,11 @@ export const OVERNIGHT_COSTS = {
   fernfahrerTitle: 'Ausnahme: Fernfahrer-Pauschale',
   fernfahrer: [
     'Bei der Fernfahrer-Pauschale von 450,00 € netto je Einsatztag ist grundsätzlich die Übernachtung im Führerhaus vorgesehen, sofern dieses über eine geeignete Schlafmöglichkeit verfügt und die gesetzlichen Voraussetzungen eingehalten werden.',
-    'Zusätzliche Hotelkosten entstehen bei diesem Tarif nicht automatisch. Sollte ausnahmsweise eine externe Unterkunft erforderlich sein, werden deren Kosten vorab mit dem Auftraggeber vereinbart.',
+    'Zusätzliche Hotelkosten entstehen bei diesem Tarif nicht automatisch. Ist ein Hotel zwingend erforderlich, insbesondere für die regelmäßige wöchentliche Ruhezeit von mindestens 45 Stunden, bezahlt der Auftraggeber die Kosten; sie werden vorab mit ihm abgestimmt.',
   ],
-  eventTitle: 'Event-Tourneepauschale',
-  event: [
-    'Erforderliche Hotelübernachtungen organisiert und bezahlt der Auftraggeber.',
+  hotelAuftraggeberTitle: 'Einsätze zum Tagessatz von 489,00 € netto',
+  hotelAuftraggeber: [
+    'Bei allen Einsätzen zum Tagessatz von 489,00 € netto (Baumaschinenführer / Mischmeister / Spezialfahrzeuge sowie Event- und Tourneeeinsätze) stellt und bezahlt der Auftraggeber die erforderliche Hotelunterkunft.',
   ],
   multiWeekTitle: 'Mehrwöchige auswärtige Einsätze',
   multiWeek: 'Bei mehrwöchigen auswärtigen Einsätzen werden tatsächlich durchgeführte Heimfahrten zum Wochenende und erneute Anreisen zum Beginn der folgenden Einsatzwoche ebenfalls nach der Regelung zu den An- und Abfahrtskosten berechnet. Die voraussichtlichen Fahrtkosten werden dem Auftraggeber vor verbindlicher Auftragserteilung mitgeteilt.',

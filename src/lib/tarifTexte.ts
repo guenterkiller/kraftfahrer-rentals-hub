@@ -106,6 +106,7 @@ export const TARIF_TEXTE = {
       'Bis zu 8 Stunden Einsatzzeit',
       'Mehrarbeit: 60,00 € netto je angefangene Stunde',
       'Zuzüglich An- und Abfahrt sowie gegebenenfalls Wochenend- und Feiertagszuschläge gemäß Preisliste',
+      'Erforderliche Hotelunterkunft stellt und bezahlt der Auftraggeber',
     ],
     undefined,
     'netto je tatsächlichem Einsatztag',
@@ -114,17 +115,18 @@ export const TARIF_TEXTE = {
   event: build(
     'Event-Tourneepauschale (Showtruck, Promotion, Konzert, Musical, Event)',
     '489,00 €',
-    'netto pro tatsächlichem Einsatztag als feste Pauschale',
+    'netto je vereinbartem tatsächlichem Einsatztag',
     [
-      'Feste Tagespauschale ohne zusätzliche Stundenabrechnung',
+      'Bis zu 8 Stunden Einsatzzeit je Einsatztag',
+      'Mehrarbeit: 60,00 € netto je angefangene, vereinbarte und tatsächlich geleistete Stunde',
       'Keine Samstags-, Sonntags- oder Feiertagszuschläge',
-      'Keine vertragliche tägliche 8-Stunden-Preisgrenze',
-      'Gesetzlich geltende tägliche und wöchentliche Arbeits-, Lenk- und Ruhezeiten werden uneingeschränkt eingehalten',
-      'Erforderliche Hotelübernachtungen organisiert und bezahlt der Auftraggeber',
+      'Gesetzlich geltende tägliche und wöchentliche Arbeits-, Lenk- und Ruhezeiten werden uneingeschränkt eingehalten und dokumentiert',
+      'Leistungsumfang nach Vereinbarung: Tätigkeiten über das Fahren hinaus (z. B. Be- und Entladen, Auf- und Abbau) nur, soweit ausdrücklich vereinbart',
+      'Erforderliche Hotelunterkunft stellt und bezahlt der Auftraggeber',
       'An- und Abfahrt werden gemäß den bestehenden Konditionen gesondert berechnet',
     ],
     undefined,
-    'netto pro tatsächlichem Einsatztag (Pauschale)',
+    'netto je tatsächlichem Einsatztag',
     [],
   ),
 } as const;
@@ -144,4 +146,4 @@ export const tarifKurz = (key: TarifTextKey): string => {
 
 /** Freigegebene Preisanzeige im Buchungsformular, sobald eine Eventtätigkeit gewählt ist. */
 export const EVENT_PREISANZEIGE =
-  'Event-Tourneetarif: 489,00 € netto je tatsächlichem Einsatztag – feste Tagespauschale ohne zusätzliche Stundenabrechnung, Wochenend- oder Feiertagszuschläge.';
+  'Event-Tourneetarif: 489,00 € netto je tatsächlichem Einsatztag bis 8 Stunden – Mehrarbeit 60,00 € netto je angefangene Stunde, keine Wochenend- oder Feiertagszuschläge.';

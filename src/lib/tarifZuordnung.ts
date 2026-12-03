@@ -135,8 +135,8 @@ const EVENT_TARIF: Omit<TarifResult, 'reason'> = {
   tarif: 'event',
   label: EVENT_LABEL,
   netto: 489,
-  einheit: 'je tatsächlichem Einsatztag (feste Pauschale)',
-  mehrstunde: null,
+  einheit: 'je Einsatztag bis 8 Stunden',
+  mehrstunde: 60,
   needsReview: false,
 };
 
@@ -169,7 +169,7 @@ export function resolveTarif(input: TarifInput): TarifResult {
     return {
       ...EVENT_TARIF,
       reason:
-        'Vom Besteller gewählte Eventtätigkeit: eigenständige Event-Tourneepauschale ohne Mehrstunden und ohne Wochenend-/Feiertagszuschläge.',
+        'Vom Besteller gewählte Eventtätigkeit: eigenständiger Event-Tourneetarif bis 8 Stunden je Einsatztag, Mehrstunden 60,00 € netto je angefangene Stunde, ohne Wochenend-/Feiertagszuschläge.',
     };
   }
   if (isBaumaschinenKategorie) {

@@ -1,4 +1,5 @@
 // Verbindliche Fahrerannahme (purpose = 'binding') – getrennt vom Interessens-Ablauf.
+import { EVENT_ZUSCHLAG_TEXT } from "../_shared/driver-offer-remuneration.ts";
 import { Resend } from "https://esm.sh/resend@4.0.0";
 import {
   BINDING_CONSENT_TEXT,
@@ -43,7 +44,7 @@ export function buildJobLines(job: any, assignment: any): [string, string][] {
     ["Einsatztätigkeiten und Anforderungen", job?.nachricht || "–"],
     ["Einsatzbeginn und -dauer", zeitraum],
     ["Vereinbarte Vergütung", rate],
-    ["Zuschläge", job?.tarif_type === "event" ? "Keine – Event-Tourneepauschale ohne Mehrstunden und ohne Wochenend-/Feiertagszuschläge" : "Samstag 25 %, Sonn- und Feiertag 50 %"],
+    ["Zuschläge", job?.tarif_type === "event" ? EVENT_ZUSCHLAG_TEXT : "Samstag 25 %, Sonn- und Feiertag 50 %"],
   ];
 }
 

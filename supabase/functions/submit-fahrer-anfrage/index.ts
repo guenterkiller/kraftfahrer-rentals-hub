@@ -175,13 +175,14 @@ const handler = async (req: Request): Promise<Response> => {
     const isFernfahrerTarif = tarif.tarif === 'fernfahrer';
 
     // Unterkunftsregelung serverseitig validieren (nur bei relevanten Tarifen)
-    const unterkunftRelevant = ['lkw_ce', 'lkw_ce_woche', 'baumaschine'].includes(tarif.tarif);
-    const isEventTarif = tarif.tarif === 'event';
+    const unterkunftRelevant = ['lkw_ce', 'lkw_ce_woche'].includes(tarif.tarif);
+    // 489-€-Tarife (Baumaschine/Spezialfahrzeuge und Event): Hotel stellt und bezahlt immer der Auftraggeber – nur neue Anfragen, gespeicherte bleiben unverändert.
+    const hotelDurchAuftraggeber = tarif.tarif === 'event' || tarif.tarif === 'baumaschine';
     const unterkunftRaw = String(requestData.unterkunft_option || '').trim();
     let unterkunftOption: UnterkunftOption | null = null;
     let unterkunftObergrenze: number | null = null;
-    if (isEventTarif) {
-      // Event-Tourneepauschale: Hotelübernachtungen organisiert und bezahlt der Auftraggeber (fest, keine Auswahl).
+    if (hotelDurchAuftraggeber) {
+      // Fest, keine Auswahl; ein vom älteren Formular mitgesandter Wert wird nicht übernommen.
       unterkunftOption = 'gestellt';
     } else if (unterkunftRelevant) {
       if (!UNTERKUNFT_OPTIONSWERTE.includes(unterkunftRaw as UnterkunftOption)) {

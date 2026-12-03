@@ -8,11 +8,11 @@ export const OVERNIGHT_COSTS = {
   fernfahrerTitle: 'Ausnahme: Fernfahrer-Pauschale',
   fernfahrer: [
     'Bei der Fernfahrer-Pauschale von 450,00 € netto je Einsatztag ist grundsätzlich die Übernachtung im Führerhaus vorgesehen, sofern dieses über eine geeignete Schlafmöglichkeit verfügt und die gesetzlichen Voraussetzungen eingehalten werden.',
-    'Zusätzliche Hotelkosten entstehen bei diesem Tarif nicht automatisch. Sollte ausnahmsweise eine externe Unterkunft erforderlich sein, werden deren Kosten vorab mit dem Auftraggeber vereinbart.',
+    'Zusätzliche Hotelkosten entstehen bei diesem Tarif nicht automatisch. Ist ein Hotel zwingend erforderlich, insbesondere für die regelmäßige wöchentliche Ruhezeit von mindestens 45 Stunden, bezahlt der Auftraggeber die Kosten; sie werden vorab mit ihm abgestimmt.',
   ],
-  eventTitle: 'Event-Tourneepauschale',
-  event: [
-    'Erforderliche Hotelübernachtungen organisiert und bezahlt der Auftraggeber.',
+  hotelAuftraggeberTitle: 'Einsätze zum Tagessatz von 489,00 € netto',
+  hotelAuftraggeber: [
+    'Bei allen Einsätzen zum Tagessatz von 489,00 € netto (Baumaschinenführer / Mischmeister / Spezialfahrzeuge sowie Event- und Tourneeeinsätze) stellt und bezahlt der Auftraggeber die erforderliche Hotelunterkunft.',
   ],
   multiWeekTitle: 'Mehrwöchige auswärtige Einsätze',
   multiWeek: 'Bei mehrwöchigen auswärtigen Einsätzen werden tatsächlich durchgeführte Heimfahrten zum Wochenende und erneute Anreisen zum Beginn der folgenden Einsatzwoche ebenfalls nach der Regelung zu den An- und Abfahrtskosten berechnet. Die voraussichtlichen Fahrtkosten werden dem Auftraggeber vor verbindlicher Auftragserteilung mitgeteilt.',
@@ -43,8 +43,10 @@ export const TRAVEL_COSTS = {
 export const travelCostPerTrip = (km: number): number => Math.max(0, Math.round(km) - 25) * 0.4;
 
 /** Die gespeicherte Tarifauswahl hat Vorrang; das alte Flag dient nur ohne Tarif als Rückfall. */
-export const overnightParagraphs = (tarifKey?: string, isFernfahrerTarif = false): readonly string[] => {
-  if (tarifKey === 'event') return [...OVERNIGHT_COSTS.event, OVERNIGHT_COSTS.legal];
+export const overnightParagraphs = (tarifKey?: string, isFernfahrerTarif = false, gespeicherteOption?: string | null): readonly string[] => {
+  // 489-€-Tarife: Hotel stellt und bezahlt der Auftraggeber. Eine abweichend gespeicherte Auswahl älterer Anfragen bleibt geschützt.
+  const altAuswahl = tarifKey === 'baumaschine' && !!gespeicherteOption && gespeicherteOption !== 'gestellt';
+  if ((tarifKey === 'event' || tarifKey === 'baumaschine') && !altAuswahl) return [...OVERNIGHT_COSTS.hotelAuftraggeber, OVERNIGHT_COSTS.legal];
   const fernfahrer = tarifKey ? tarifKey === 'fernfahrer' : isFernfahrerTarif;
   return [...(fernfahrer ? OVERNIGHT_COSTS.fernfahrer : OVERNIGHT_COSTS.standard), OVERNIGHT_COSTS.legal];
 };

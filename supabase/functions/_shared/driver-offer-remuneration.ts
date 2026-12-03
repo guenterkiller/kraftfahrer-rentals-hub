@@ -10,8 +10,10 @@ export type DriverOfferView = { mode: 'binding' | 'interest'; pct: 20 | 25 | nul
 
 /** Provisionssatz nach gespeicherter Tarifart; unbekannt/„Prüfung nötig“ → null (nie geraten). */
 /** Zuschlagszeile für neue Fahrerangebote: Fernfahrer- und Eventpauschale ohne Sa-/So-/Feiertagszuschläge; übrige Tarife unverändert. */
+/** Event-Tourneetarif: keine Wochenend-/Feiertagszuschläge; Mehrstunden nur als Satz, nie als Betrag vor der Leistung. */
+export const EVENT_ZUSCHLAG_TEXT = 'Keine Samstags-, Sonntags- oder Feiertagszuschläge (Event-Tourneetarif). Vereinbarte und tatsächlich geleistete Mehrstunden über 8 Stunden je Einsatztag werden gesondert abgerechnet.';
 export function driverSurchargeText(tarifType: unknown): string {
-  if (tarifType === 'event') return 'Keine – Event-Tourneepauschale ohne Mehrstunden und ohne Wochenend-/Feiertagszuschläge';
+  if (tarifType === 'event') return EVENT_ZUSCHLAG_TEXT;
   if (tarifType === 'fernfahrer') return 'Keine – Fernfahrerpauschale ohne Samstags-, Sonntags- oder Feiertagszuschläge und ohne Mehrstundenabrechnung';
   return 'Samstag 25 %, Sonn- und Feiertag 50 %';
 }

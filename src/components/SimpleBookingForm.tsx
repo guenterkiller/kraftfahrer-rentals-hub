@@ -112,10 +112,12 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
   // Unterkunftsauswahl nur bei Tarifen mit auswärtiger Übernachtungsfrage;
   // Fernfahrer: tariflich festgelegt (Führerhaus), Überführung: individuelles Angebot.
   const showUnterkunft =
-    !isUeberfuehrung && ['lkw_ce', 'lkw_ce_woche', 'baumaschine'].includes(tarif.tarif);
+    !isUeberfuehrung && ['lkw_ce', 'lkw_ce_woche'].includes(tarif.tarif);
   const showFernfahrerHinweis = !isUeberfuehrung && tarif.tarif === 'fernfahrer';
   // Event-Tourneepauschale: Hotel fest durch Auftraggeber, keine Wochenend-/Feiertagszuschläge.
   const isEventTarif = !isUeberfuehrung && tarif.tarif === 'event';
+  // 489-€-Tarife (Baumaschine/Spezialfahrzeuge und Event): Hotel stellt und bezahlt immer der Auftraggeber.
+  const hotelDurchAuftraggeber = !isUeberfuehrung && (tarif.tarif === 'event' || tarif.tarif === 'baumaschine');
   // Fernfahrer-Pauschale: ebenfalls keine Wochenend-/Feiertagszuschläge.
   const weekendHoliday = tarifOhneZuschlaege(isUeberfuehrung ? '' : tarif.tarif) ? { ...weekendHolidayRaw, affected: false } : weekendHolidayRaw;
 
@@ -245,7 +247,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
         tarif_mehrstunde: tarif.mehrstunde,
         tarif_needs_review: tarif.needsReview,
         tarif_reason: tarif.reason,
-        unterkunft_option: isEventTarif ? 'gestellt' : showUnterkunft && unterkunftOption ? unterkunftOption : undefined,
+        unterkunft_option: hotelDurchAuftraggeber ? 'gestellt' : showUnterkunft && unterkunftOption ? unterkunftOption : undefined,
         unterkunft_obergrenze:
           showUnterkunft && unterkunftOption === 'fahrer_organisiert' && obergrenzeValid
             ? obergrenzeParsed
@@ -809,11 +811,16 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                         <option value="Kanal- / Entsorgungsfahrzeug">Kanal- / Entsorgungsfahrzeug</option>
                         <option value="Arbeitsmaschine / Spezialfahrzeug">Arbeitsmaschine / Spezialfahrzeug</option>
                         <option value="Flüssigboden">Flüssigboden</option>
-                        {EVENT_TAETIGKEITEN.map((taetigkeit) => (
-                          <option key={taetigkeit} value={taetigkeit}>{taetigkeit}</option>
-                        ))}
                         <option value="Sonstiges">Sonstiges</option>
+                        <optgroup label="Event / Tournee – eigener Tarif ohne Wochenend- und Feiertagszuschläge">
+                          {EVENT_TAETIGKEITEN.map((taetigkeit) => (
+                            <option key={taetigkeit} value={taetigkeit}>{taetigkeit}</option>
+                          ))}
+                        </optgroup>
                       </select>
+                      <p className="mt-2 text-xs text-orange-900">
+                        Showtruck-, Promotion-, Tournee- und Veranstaltungseinsätze: Bitte wählen Sie hier eine der vier Eventtätigkeiten. Nur mit dieser Auswahl gilt der Event-Tourneetarif ohne Wochenend- und Feiertagszuschläge; ohne sie gilt der Tarif für Baumaschinenführer / Mischmeister / Spezialfahrzeuge.
+                      </p>
                       <div className="mt-3 text-xs text-orange-900">
                         <div className="font-semibold">{isEventTarif ? EVENT_PREISANZEIGE : TARIF_TEXTE.baumaschine.priceLine}</div>
                         {(isEventTarif ? TARIF_TEXTE.event.details : TARIF_TEXTE.baumaschine.details).map((d) => (
@@ -1041,11 +1048,11 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   </fieldset>
                 )}
 
-                {/* Event-Tourneepauschale: Hotel fest durch den Auftraggeber */}
-                {isEventTarif && (
+                {/* 489-€-Tarife: Hotel fest durch den Auftraggeber */}
+                {hotelDurchAuftraggeber && (
                   <fieldset>
                     <legend className="text-base font-medium">Übernachtung / Unterkunft</legend>
-                    <p className="text-sm text-foreground mt-1">{OVERNIGHT_COSTS.event[0]}</p>
+                    <p className="text-sm text-foreground mt-1">{OVERNIGHT_COSTS.hotelAuftraggeber[0]}</p>
                   </fieldset>
                 )}
 

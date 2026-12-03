@@ -150,9 +150,17 @@ const PreiseUndAblauf = () => {
                 ))}
               </div>
 
+              <div className="bg-muted/50 border border-border rounded-lg p-4 max-w-4xl mx-auto mb-4">
+                <p className="text-sm font-semibold text-foreground mb-2">{TARIF_TEXTE.event.name}</p>
+                <p className="text-sm text-foreground">{TARIF_TEXTE.event.priceLine}</p>
+                <ul className="mt-2 ml-4 list-disc space-y-1 text-sm text-foreground">
+                  {TARIF_TEXTE.event.details.map((d) => <li key={d}>{d}</li>)}
+                </ul>
+              </div>
+
               <div className="bg-muted/50 border border-border rounded-lg p-4 max-w-4xl mx-auto">
                 <p className="text-sm text-foreground">
-                  Die veröffentlichten Mehrstundensätze, die An- und Abfahrt sowie die Wochenend- und Feiertagszuschläge gelten automatisch; eine zusätzliche Vereinbarung ist hierfür nicht erforderlich. Weitere, nicht veröffentlichte Kosten entstehen nur nach vorheriger ausdrücklicher Vereinbarung.
+                  Die veröffentlichten Mehrstundensätze, die An- und Abfahrt sowie die Wochenend- und Feiertagszuschläge gelten automatisch; eine zusätzliche Vereinbarung ist hierfür nicht erforderlich. Bei der Fernfahrer-Pauschale und im Event-Tourneetarif fallen keine Samstags-, Sonntags- oder Feiertagszuschläge an. Weitere, nicht veröffentlichte Kosten entstehen nur nach vorheriger ausdrücklicher Vereinbarung.
                 </p>
               </div>
               <section className="max-w-4xl mx-auto mt-6 space-y-3 text-sm text-foreground border rounded-lg p-4 border-red-200 bg-red-50/40" aria-labelledby="overnight-costs-heading">
@@ -160,6 +168,8 @@ const PreiseUndAblauf = () => {
                 {OVERNIGHT_COSTS.standard.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
                 <h3 className="text-base font-semibold">{OVERNIGHT_COSTS.fernfahrerTitle}</h3>
                 {OVERNIGHT_COSTS.fernfahrer.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                <h3 className="text-base font-semibold">{OVERNIGHT_COSTS.hotelAuftraggeberTitle}</h3>
+                {OVERNIGHT_COSTS.hotelAuftraggeber.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
                 <p>{OVERNIGHT_COSTS.legal}</p>
                 <h3 className="text-base font-semibold">{OVERNIGHT_COSTS.multiWeekTitle}</h3>
                 <p>{OVERNIGHT_COSTS.multiWeek}</p>
@@ -279,6 +289,7 @@ const PreiseUndAblauf = () => {
                 <ul className="ml-4 space-y-1">
                   <li>• <strong className="text-foreground">LKW-Fahrer CE:</strong> 45,00 € netto je angefangene Stunde</li>
                   <li>• <strong className="text-foreground">Baumaschinenführer / Mischmeister:</strong> 60,00 € netto je angefangene Stunde</li>
+                  <li>• <strong className="text-foreground">Event- und Tourneeeinsätze:</strong> 60,00 € netto je angefangene, vereinbarte und tatsächlich geleistete Stunde über 8 Stunden je Einsatztag</li>
                 </ul>
                 <div className="pt-3 border-t">
                   <p className="font-semibold text-foreground mb-1">Mehrstunden über Mitternacht / Folgetag</p>
@@ -304,6 +315,10 @@ const PreiseUndAblauf = () => {
                   <p className="mt-2">
                     Diese Zuschläge gelten automatisch nach der veröffentlichten Preisregel. Eine
                     zusätzliche Vereinbarung ist hierfür nicht erforderlich.
+                  </p>
+                  <p className="mt-2">
+                    Ausnahmen: Bei der Fernfahrer-Pauschale und im Event-Tourneetarif fallen keine
+                    Samstags-, Sonntags- oder Feiertagszuschläge an.
                   </p>
                 </div>
               </CardContent>

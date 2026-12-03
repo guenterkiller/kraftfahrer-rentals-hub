@@ -10,7 +10,9 @@ const EVENT_TAETIGKEITEN = [
   'Konzert-, Musical- und Veranstaltungstourneen',
   'Transporte von Bühnen- und Veranstaltungstechnik',
 ] as const;
-for (const activity of EVENT_TAETIGKEITEN) {
+// 'Betonpumpe' prüft den unveränderten Baumaschinentarif mit der Hotelregel für alle 489-€-Positionen.
+for (const activity of [...EVENT_TAETIGKEITEN, 'Betonpumpe']) {
+  const istEvent = activity !== 'Betonpumpe';
   const versandFehler = false;
   Deno.test(`Event-Datenfluss mit simuliertem Versand: ${activity}`, async () => {
     const gespeicherteAuftraege: Record<string, unknown>[] = [];
@@ -111,9 +113,12 @@ for (const activity of EVENT_TAETIGKEITEN) {
       const stored = gespeicherteAuftraege[0];
       assertEquals(stored.fahrzeugtyp, `Baumaschinenführer / Mischmeister – ${activity}`);
       assertEquals(stored.tarif_netto, 489);
-      assertEquals(stored.tarif_type, 'event');
-      assertEquals(stored.tarif_mehrstunde_netto, null);
+      assertEquals(stored.tarif_type, istEvent ? 'event' : 'baumaschine');
+      // Mehrstunde nur als Satz gespeichert, nie in der Vorkalkulation enthalten (978,00 € bleibt).
+      assertEquals(stored.tarif_mehrstunde_netto, 60);
+      // Gesendet wurde 'keine': bei 489-€-Tarifen legt der Server 'gestellt' fest.
       assertEquals(stored.unterkunft_option, 'gestellt');
+      assertEquals(stored.weekend_days ?? [], []);
       assertEquals((stored.kosten_uebersicht as { netto: number; ust: number; brutto: number }).netto, 978);
       assertEquals((stored.kosten_uebersicht as { netto: number; ust: number; brutto: number }).ust, 185.82);
       assertEquals((stored.kosten_uebersicht as { netto: number; ust: number; brutto: number }).brutto, 1163.82);
@@ -134,6 +139,15 @@ for (const activity of EVENT_TAETIGKEITEN) {
       assert(kundenPayloads[0].kosten_uebersicht === adminPayloads[0].kostenUebersicht);
       assertEquals(customerSends.length, 1);
       assert(String(customerSends[0].html).includes(activity));
+      for (const mail of [String(customerSends[0].html), String(sendungen[0].html)]) {
+        const text = mail.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+        assert(text.includes('60,00 € netto je angefangene'), 'Mehrstundensatz fehlt');
+        assert(text.includes('stellt und bezahlt der Auftraggeber die erforderliche Hotelunterkunft'), 'Hotelregel fehlt');
+        assert(!text.includes('ohne zusätzliche Stundenabrechnung') && !text.includes('8-Stunden-Preisgrenze'), 'alter Pauschaltext');
+      }
+      const kundentext = String(customerSends[0].html).replace(/<[^>]*>/g, ' ');
+      assertEquals(kundentext.includes('Keine Samstags-, Sonntags- oder Feiertagszuschläge'), istEvent);
+      assertEquals(kundentext.includes('Samstag 25 %, Sonntag und gesetzliche Feiertage 50 %'), !istEvent);
       assert(!String(customerSends[0].html).includes('Verbleibende Fahrervergütung'));
       assert(!String(customerSends[0].html).includes('Vermittlungsanteil 20'));
       const html = String(sendungen[0].html);

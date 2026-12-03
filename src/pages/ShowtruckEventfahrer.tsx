@@ -49,7 +49,7 @@ export default function ShowtruckEventfahrer() {
             <p className="mb-4 font-semibold">Fahrerexpress · Bundesweite Fahrervermittlung</p>
             <h1 className="max-w-4xl text-3xl md:text-5xl font-bold leading-tight mb-6 break-words">Showtruck-Fahrer &amp; Eventfahrer mieten – bundesweit</h1>
             <p className="max-w-3xl text-lg leading-relaxed mb-6">Selbstständige Berufskraftfahrer für Showtrucks, Werbefahrzeuge, Promotionfahrzeuge und Eventfahrzeuge – für Ihre Konzerttourneen, Messen und Roadshows. Sie stellen das Fahrzeug, Fahrerexpress vermittelt den Fahrer nach Verfügbarkeit.</p>
-            <p className="font-semibold text-lg mb-7">Spezialfahrzeuge: ab {TARIF_TEXTE.baumaschine.amount} netto je Einsatztag</p>
+            <p className="font-semibold text-lg mb-7">Event-Tourneetarif: {TARIF_TEXTE.event.amount} netto je Einsatztag bis 8 Stunden</p>
             <div className="flex flex-col sm:flex-row gap-3 items-start">
               <Button size="lg" onClick={scrollToBooking}><ArrowRight aria-hidden="true" />Fahrer buchen</Button>
               <Button size="lg" variant="secondary" asChild><a href="tel:+4915771442285"><Phone aria-hidden="true" />Anrufen</a></Button>
@@ -97,7 +97,7 @@ export default function ShowtruckEventfahrer() {
         <section className="py-12 px-4">
           <div className="max-w-5xl mx-auto">
             <h2 className="text-2xl font-bold mb-4">Ihren Einsatz anfragen</h2>
-            <p className="text-muted-foreground mb-4 max-w-3xl">Geben Sie in Ihrer Anfrage Fahrzeugtyp, Einsatzort, Zeitraum, Tourneestationen und die benötigten Tätigkeiten an. Für diese Einsätze wählen Sie die bestehende Kategorie „Baumaschinenführer / Mischmeister / Spezialfahrzeuge“ und beschreiben das Showtruck-, Werbe- oder Eventfahrzeug.</p>
+            <p className="text-muted-foreground mb-4 max-w-3xl">Geben Sie in Ihrer Anfrage Fahrzeugtyp, Einsatzort, Zeitraum, Tourneestationen und die benötigten Tätigkeiten an. Für diese Einsätze wählen Sie im Formular „Baumaschinenführer / Mischmeister / Spezialfahrzeuge“ und anschließend im Auswahlfeld darunter die passende Eventtätigkeit. Nur mit dieser Auswahl gilt der Event-Tourneetarif ohne Wochenend- und Feiertagszuschläge.</p>
             <p className="text-muted-foreground max-w-3xl mb-6">Mit dem Absenden stellen Sie eine Anfrage. Ein kostenpflichtiger Auftrag entsteht erst nach Bestätigung durch Fahrerexpress und erfolgreicher Fahrerzuteilung. Eine bestimmte Verfügbarkeit wird nicht garantiert.</p>
             <div className="flex flex-wrap gap-x-6 gap-y-3">
               <Link to="/lkw-fahrer-buchen" className="text-primary font-semibold underline">LKW-Fahrer CE</Link>

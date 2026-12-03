@@ -72,7 +72,7 @@ Deno.test("Interessen-Seite: gebuchte Feiertage und Pauschaltarife bleiben sachl
     "Samstag 25 %, Sonn- und Feiertag 50 %",
   );
   assertStringIncludes(interestSurchargeText({ ...voelklingen, tarif_type: "fernfahrer" }) ?? "", "ohne Samstags-, Sonntags- oder Feiertagszuschläge");
-  assertStringIncludes(interestSurchargeText({ ...voelklingen, tarif_type: "event" }) ?? "", "ohne Mehrstunden und ohne Wochenend-/Feiertagszuschläge");
+  assertStringIncludes(interestSurchargeText({ ...voelklingen, tarif_type: "event" }) ?? "", "Keine Samstags-, Sonntags- oder Feiertagszuschläge (Event-Tourneetarif)");
 });
 
 Deno.test("Interessen-Seite: unvollständige Kalkulation erzeugt keinen erfundenen Betrag", () => {

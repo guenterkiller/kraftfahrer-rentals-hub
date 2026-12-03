@@ -29,22 +29,23 @@ for (const key of ['lkw_ce', 'lkw_ce_woche', 'baumaschine', 'fernfahrer', 'ueber
 }
 
 Deno.test('Tarif hat Vorrang vor altem Fernfahrer-Flag', () => {
-  for (const key of ['lkw_ce', 'lkw_ce_woche', 'baumaschine', 'ueberfuehrung', 'pruefung']) {
+  for (const key of ['lkw_ce', 'lkw_ce_woche', 'ueberfuehrung', 'pruefung']) {
     assert(overnightParagraphs(key, true)[0] === OVERNIGHT_COSTS.standard[0], `Flag überschreibt ${key}`);
   }
   assert(overnightParagraphs('fernfahrer', false)[0] === OVERNIGHT_COSTS.fernfahrer[0], 'Fernfahrer-Key nicht erkannt');
   assert(overnightParagraphs(undefined, true)[0] === OVERNIGHT_COSTS.fernfahrer[0], 'Legacy-Rückfall fehlt');
 });
 for (const key of ['event']) {
-  Deno.test('Anfragevorlagen: Event-Tourneepauschale ohne Mehrstunden-/Zuschlagsabschnitt, Hotel durch Auftraggeber', async () => {
-    const tarif = { tarif: key, label: 'Event-Tourneepauschale', netto: 489, einheit: '', mehrstunde: null, needsReview: false, reason: '' };
+  Deno.test('Anfragevorlagen: Event-Tourneetarif mit 60 € Mehrstunde, ohne Zuschlagsabschnitt, Hotel durch Auftraggeber', async () => {
+    const tarif = { tarif: key, label: 'Event-Tourneepauschale', netto: 489, einheit: 'je Einsatztag bis 8 Stunden', mehrstunde: 60, needsReview: false, reason: '' };
     const common = { customerName: 'TEST', driverType: 'Baumaschinenführer / Mischmeister – Werbe- und Promotionfahrzeuge', selectedActivity: 'Werbe- und Promotionfahrzeuge', timeframe: 'Testzeitraum', message: 'Testtätigkeit', tarif, isFernfahrerTarif: false };
     const customer = (await renderAsync(React.createElement(CustomerBookingConfirmation, { ...common, location: 'Testort' }))).replace(/<[^>]*>/g, '');
     const admin = (await renderAsync(React.createElement(AdminBookingNotification, { ...common, address: 'Testort', email: 'test@example.invalid', phone: '000', billingModel: 'agency', jobId: 'test' }))).replace(/<[^>]*>/g, '');
     for (const text of [customer, admin]) {
-      assert(text.includes(OVERNIGHT_COSTS.event[0]), 'Hotelregel fehlt');
-      assert(text.includes('489,00 € netto pro tatsächlichem Einsatztag als feste Pauschale'), 'Pauschale fehlt');
-      assert(!text.includes('Mehrstunde:'), 'Mehrstunde darf nicht erscheinen');
+      assert(text.includes(OVERNIGHT_COSTS.hotelAuftraggeber[0]), 'Hotelregel fehlt');
+      assert(text.includes('489,00 € netto je vereinbartem tatsächlichem Einsatztag') || text.includes('je Einsatztag bis 8 Stunden'), 'Tarifzeile fehlt');
+      assert(text.includes('60,00 € netto je angefangene'), 'Mehrstundensatz fehlt');
+      assert(!text.includes('ohne zusätzliche Stundenabrechnung') && !text.includes('8-Stunden-Preisgrenze'), 'alter Pauschaltext');
       assert(!text.includes('\uFFFD'), 'Zeichensalat');
     }
     assert(!customer.includes('Wochenend- und Feiertagszuschläge'), 'Zuschlagsabschnitt darf nicht erscheinen');

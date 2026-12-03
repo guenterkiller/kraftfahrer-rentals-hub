@@ -2,7 +2,7 @@ import { Heading, Text, Section, Link } from 'npm:@react-email/components@0.0.22
 import * as React from 'npm:react@18.3.1';
 import { BaseEmail, colors, boxStyles, textStyles, getBoxProps, getTextProps } from './base-email.tsx';
 import { TARIF_TEXTE, tarifTextByKey } from './tarif-text-helper.ts';
-import { TRAVEL_COSTS } from '../overnight-costs.ts';
+import { TRAVEL_COSTS, OVERNIGHT_COSTS } from '../overnight-costs.ts';
 import {
   UNTERKUNFT_OPTIONEN,
   VORKALKULATION_TITEL,
@@ -24,7 +24,7 @@ import {
 } from '../kosten-uebersicht.ts';
 
 export const FERNVERKEHR_UEBERNACHTUNG =
-  'Fernverkehr: tägliche und reduzierte wöchentliche Ruhezeiten im Führerhaus mit geeigneter Schlafmöglichkeit; die regelmäßige wöchentliche Ruhezeit (mind. 45 Std.) darf nicht im Fahrzeug verbracht werden – eine dafür erforderliche Unterkunft oder Heimfahrt wird vorab mit Ihnen abgestimmt. Es werden keine Hotelkosten automatisch berechnet.';
+  'Fernverkehr: tägliche und reduzierte wöchentliche Ruhezeiten im Führerhaus mit geeigneter Schlafmöglichkeit; die regelmäßige wöchentliche Ruhezeit (mind. 45 Std.) darf nicht im Fahrzeug verbracht werden – eine dafür zwingend erforderliche Hotelunterkunft bezahlt der Auftraggeber; sie oder eine Heimfahrt wird vorab mit Ihnen abgestimmt. Es werden keine Hotelkosten automatisch berechnet.';
 
 /** Fernverkehr: Kalendertage mit Samstag/Sonntag im angefragten Zeitraum (Ruhetage noch nicht geklärt). */
 export const fernverkehrZeitraumMitWochenende = (timeframe: string): boolean | null => {
@@ -161,11 +161,15 @@ export const CustomerBookingConfirmation = ({
   );
   // Fernverkehr: Übernachtung im Führerhaus/LKW. "Keine Übernachtung erforderlich" wäre hier widersprüchlich;
   // reine Anzeigekorrektur, es entstehen dadurch keine Hotelkosten.
+  // 489-€-Tarife: Hotel stellt und bezahlt der Auftraggeber (abweichend gespeicherte Auswahl älterer Anfragen bleibt sichtbar).
+  const hotelDurchAuftraggeber = tarif?.tarif === 'event' || (tarif?.tarif === 'baumaschine' && (!unterkunftOption || unterkunftOption === 'gestellt'));
   const unterkunft = istFernfahrer && (!unterkunftOption || unterkunftOption === 'keine')
     ? FERNVERKEHR_UEBERNACHTUNG
+    : hotelDurchAuftraggeber
+    ? OVERNIGHT_COSTS.hotelAuftraggeber[0]
     : unterkunftOption
     ? `${UNTERKUNFT_OPTIONEN[unterkunftOption]}${unterkunftOption === 'fahrer_organisiert' && typeof unterkunftObergrenze === 'number' ? ` ${OBERGRENZE_LABEL}: ${formatEuroKosten(unterkunftObergrenze)}` : ''}`
-    : tarif?.tarif === 'event' ? 'Erforderliche Hotelübernachtungen organisiert und bezahlt der Auftraggeber.' : '';
+    : '';
 
   return (
     <BaseEmail previewText="Eingangsbestätigung Ihrer Fahreranfrage – Fahrerexpress-Agentur">
@@ -215,7 +219,7 @@ export const CustomerBookingConfirmation = ({
                   {row('Anwendung', 'Je volle 5 vergütete Fernverkehrs-Einsatztage gilt der vergünstigte Wochenpreis, übrige Einsatztage der Einzeltagespreis')}
                 </>
               ) : row('Tarif', `${tarifText.priceLine}${tarifDetails[0] ? ` – ${tarifDetails[0].charAt(0).toLowerCase()}${tarifDetails[0].slice(1)}` : ''}`)}
-              {typeof tarif?.mehrstunde === 'number' && !ohneZuschlaege ? row('Mehrarbeit', `${formatEuro(tarif.mehrstunde)} netto je angefangene Stunde`) : null}
+              {typeof tarif?.mehrstunde === 'number' ? row('Mehrarbeit', `${formatEuro(tarif.mehrstunde)} netto je angefangene${tarif?.tarif === 'event' ? ', vereinbarte und tatsächlich geleistete' : ''} Stunde`) : null}
               {row('Zuschläge', ohneZuschlaege ? 'Keine Samstags-, Sonntags- oder Feiertagszuschläge' : 'Samstag 25 %, Sonntag und gesetzliche Feiertage 50 %')}
               {row('An- und Abfahrt', TRAVEL_COSTS.short)}
             </table>
