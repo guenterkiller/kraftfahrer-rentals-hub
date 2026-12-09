@@ -196,14 +196,16 @@ Deno.test('Fahrer-Angebot und Annahmebestätigung: einziger Preis = Nettovergüt
     const euros = x.match(/[\d.]+,\d{2} €/g) ?? [];
     const cents = (v: string) => Math.round(Number(v.replace(/[^\d,]/g, '').replace(',', '.')) * 100);
     const n = euros.length;
-    assert(n >= 4 && euros[0] === expected[nr] && euros[n - 1] === expected[nr] && cents(euros[n - 3]) - cents(euros[n - 2]) === cents(expected[nr]), `${nr}: ${euros}`);
-    assert(x.includes('Netto-Auftragswert der Fahrleistung (vor Fahrerexpress-Anteil, ohne An-/Abfahrt)') && x.includes(`Fahrerexpress-Anteil ${nr === '4c' ? 25 : 20} %`) && x.includes(`Ihr Netto-Fahreranteil (${nr === '4c' ? 75 : 80} %)`), `${nr}: Aufschlüsselung fehlt`);
-    assert(!/450,00|349,00|489,00|300,00|420,00|1\.645|2\.121|9\.999|Kundentarif|vor Provision/.test(x.replace(/Fahrerexpress-Anteil \d+ %:? − [\d.]+,\d{2} €/, '')), `${nr}: interner Wert sichtbar`);
+    assert(n >= 1 && euros[0] === expected[nr] && euros.filter((e) => e === expected[nr]).length === 1, `${nr}: Nettohonorar genau einmal – ${euros}`);
+    assert(!/Netto-Auftragswert|Fahrerexpress-Anteil|Netto-Fahreranteil|Provision|\d+ %/.test(x), `${nr}: Aufschlüsselung in der Mail`);
+    assert(!/450,00|349,00|489,00|300,00|420,00|1\.645|2\.121|9\.999|Kundentarif|vor Provision/.test(x), `${nr}: interner Wert sichtbar`);
     if (nr === '4a') {
       const c = confirmationHtml('TEST Max Mustermann', '16.11.2026, 08:00:00', shortOfferLines(s.job_lines ?? [], false, 'x'), 'TEST-HASH', s.job_lines ?? []);
       mails.push({ nr: '5', titel: 'Annahmebestätigung an Fahrer (mit PDF-Anhang)', empfaenger: 'Fahrer (Kopie Verwaltung)', ausloeser: 'Fahrer bestätigt auf der Bestätigungsseite', betreff: 'Annahmebestätigung – verbindliche Auftragsannahme – TEST-Ort 12345 Musterstadt', html: c });
       const cx = text(c);
-      assert(!/Provisionssatz/.test(cx) && cx.includes('Fahrerexpress-Anteil 20 %') && !cx.includes(NET_LABEL), '5: Netto-Zeile/Provision');
+      assert(!/Provision|Fahrerexpress-Anteil|Netto-Fahreranteil|Netto-Auftragswert|\d+ %/.test(cx) && !cx.includes(NET_LABEL) && cx.split(expected[nr]).length - 1 === 1, '5: Nettohonorar genau einmal, keine Aufschlüsselung');
+      for (const once of ['Einsatzzeitraum', 'Fahrzeugart', 'Einsatzort / Treffpunkt']) assert(cx.split(once).length - 1 === 1, `5: ${once} doppelt`);
+      assert(!cx.includes('Aufgabe:') && cx.includes('Tätigkeit:') && cx.includes('Ansprechpartner'), '5: Einsatzdaten/Kontakt');
       assert(cx.includes(expected[nr]) && cx.includes('voraussichtliches Nettohonorar für den geplanten Gesamteinsatz') && cx.includes('Berechnungsgrundlage') && cx.includes('geplante') && cx.includes('Hinweis zur Vergütung:'), '5: Prognose fehlt');
       assert(c.includes('driver-compensation-forecast-note') && c.includes('TEST-HASH') && c.includes('beigefügten PDF') && c.includes('#0d2340'), '5: Hülle/Fingerabdruck');
     }

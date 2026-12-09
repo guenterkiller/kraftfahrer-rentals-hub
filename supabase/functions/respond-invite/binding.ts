@@ -224,11 +224,14 @@ export async function handleBinding(ctx: Ctx): Promise<Response> {
 
 /** Kurze Annahmebestätigung: nur Einsatzdaten und Nettovergütung; vollständige Bedingungen im beigefügten PDF. */
 export function confirmationHtml(name: string, at: string, lines: [string, string][], hash: string, jobLines: [string, string][]) {
+  // Mit Vergütungsbox stehen Zeitraum, Fahrzeugart, Tätigkeit und Einsatzort bereits dort – darunter nur noch die Kontaktdaten (keine Doppelung).
+  const CONTACT_LABELS = ['Auftraggeber / Firma', 'Ansprechpartner', 'Telefon'];
+  const box = renderDriverCompensationBox(jobLines, true, true);
   const inner = `<h2 class="body-text" style="color:#0d2340;margin:0 0 8px;">Annahmebestätigung</h2>
     <p>Hallo ${esc(name)},</p>
     <p>Sie haben diesen Auftrag am <strong>${esc(at)}</strong> verbindlich angenommen.</p>
-    ${renderDriverCompensationBox(jobLines, true, true)}
-    ${renderShortOffer(lines)}
+    ${box}
+    ${renderShortOffer(box ? lines.filter(([label]) => CONTACT_LABELS.includes(label)) : lines)}
     <p style="font-size:14px;">Die vollständigen Vertragsbedingungen und Ihre Zustimmung finden Sie im beigefügten PDF.</p>
     <p style="font-size:12px;color:#6b7280;">Digitaler Fingerabdruck: ${esc(hash)}</p>
     <p style="font-size:14px;">Viele Grüße<br/>Fahrerexpress | kraftfahrer-mieten.com</p>`;

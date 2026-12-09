@@ -25,9 +25,14 @@ Deno.test('Fernfahrer 26 vereinbarte Einsatztage: Angebot und Fahrermail nennen 
   assertEquals(value(lines, 'Verbleibende Nettovergütung'), '8.291,47 €');
   for (const bindingMail of [false, true]) {
     const box = text(renderDriverCompensationBox(lines, true, bindingMail));
-    assert(box.includes('8.291,47 €') && box.includes('11.055,30 €') && box.includes('− 2.763,83 €') && box.includes('(75 %)'), box);
     assert(box.includes('5 × 5 abrechenbare Einsatztage zum Wochenpreis + 1 zusätzlicher Einsatztag zum Tagespreis'), box);
-    assertEquals(box.split('2.763,83').length - 1, 1); // Provision genau einmal ausgewiesen
+    if (bindingMail) { // verbindliche Fahrermail: nur das Nettohonorar, genau einmal
+      assertEquals(box.split('8.291,47 €').length - 1, 1);
+      assert(!/11\.055,30|2\.763,83|75 %|25 %|Fahrerexpress-Anteil|Netto-Auftragswert/.test(box), box);
+    } else {
+      assert(box.includes('8.291,47 €') && box.includes('11.055,30 €') && box.includes('− 2.763,83 €') && box.includes('(75 %)'), box);
+      assertEquals(box.split('2.763,83').length - 1, 1);
+    }
   }
 });
 
@@ -41,8 +46,18 @@ Deno.test('Goslar 14.12.2026–08.01.2027: 18 reguläre Einsatztage → 7.713,18
   assertEquals(value(lines, 'Vermittlungsprovision'), '25 % = 1.928,30 € netto');
   assertEquals(value(lines, 'Verbleibende Nettovergütung'), '5.784,88 €');
   const box = text(renderDriverCompensationBox(lines, true, true));
-  assert(box.includes('5.784,88 €') && box.includes('7.713,18 €') && box.includes('− 1.928,30 €'), box);
-  assertEquals(box.split('1.928,30').length - 1, 1);
+  // Verbindliche Fahrermail und Annahmebestätigung: 5.784,88 € genau einmal, 18 Einsatztage, keine Marge.
+  assertEquals(box.split('5.784,88 €').length - 1, 1);
+  assert(/Berechnungsgrundlage: 18 /.test(box), box);
+  assert(!/7\.713,18|1\.928,30|25 %|75 %|Fahrerexpress-Anteil|Netto-Auftragswert|Provision/.test(box), box);
+  const { confirmationHtml } = await import('../respond-invite/binding.ts');
+  const { shortOfferLines } = await import('./short-offer.ts');
+  const withTask: [string, string][] = lines.map(([l, v]) => l.startsWith('Einsatzbeschreibung') ? [l, 'TEST Fahrer mit ADR-Schein, Hakenlifter fahren'] : [l, v]);
+  const mail = text(confirmationHtml('TEST Fahrer', '10.12.2026, 08:00:00', shortOfferLines(withTask, false, '14.12.2026 – 08.01.2027'), 'TEST-HASH', withTask));
+  assertEquals(mail.split('5.784,88 €').length - 1, 1);
+  assert(!/7\.713,18|1\.928,30|25 %|75 %|Fahrerexpress-Anteil|Netto-Auftragswert|Provision/.test(mail), mail);
+  assertEquals(mail.split('ADR-Schein, Hakenlifter').length - 1, 1); // Aufgabe erhalten, nicht doppelt
+  assertEquals(mail.split('Einsatzzeitraum').length - 1, 1);
 });
 
 Deno.test('Abweichende Tage (Wochenende/Feiertag) nur mit ausdrücklicher Bestätigung', () => {

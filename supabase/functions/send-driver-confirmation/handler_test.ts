@@ -67,9 +67,8 @@ for (const scenario of ['new', 'sent', 'accepted', 'error', 'no-id', 'snapshot-e
         assert(!sends[0].html.includes('Abrechnung:</strong> 2 vergütete Einsatztage'));
         assert(sends[0].html.includes('Bitte prüfen Sie jetzt die vollständigen Einsatzdaten und Vertragsbedingungen.'));
         assert(!/Kundenpreis|Kundentarif|25 %|Fahrerhonorar netto vor Provision/.test(sends[0].html));
-        assert(sends[0].html.includes('Netto-Auftragswert der Fahrleistung (vor Fahrerexpress-Anteil, ohne An-/Abfahrt):</strong> 698,00 €'));
-        assert(sends[0].html.includes('Fahrerexpress-Anteil 20 %:</strong> − 139,60 €'));
-        assert(sends[0].html.includes('Ihr Netto-Fahreranteil (80 %):</strong> 558,40 €'));
+        assertEquals(sends[0].html.split('558,40').length - 1, 2); // einmal im sichtbaren Mailtext, einmal im unsichtbaren Posteingangs-Vorschautext
+        assert(!/698,00|139,60|Fahrerexpress-Anteil|Netto-Fahreranteil|Netto-Auftragswert|20 %|80 %|Provision/.test(sends[0].html.replace(/<style[\s\S]*?<\/style>/g, '')));
         assertEquals(inserts.find(i => i.table === 'email_log')?.value.status, ['error','no-id','retry-error','throw'].includes(scenario) ? 'error' : 'sent');
       }
     } finally { Reflect.deleteProperty(globalThis,key); }

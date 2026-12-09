@@ -94,8 +94,8 @@ Deno.test('Verbindliche Zuweisungsmail: 22 geplante Tage, Prognosehinweis und ex
   const box = renderDriverCompensationBox(s.job_lines!, true, true);
   assert(box.includes('voraussichtliches Nettohonorar für den geplanten Gesamteinsatz'));
   assert(box.includes('Berechnungsgrundlage:</strong> 22 geplante Einsatztage'));
-  assertEquals((box.match(/5\.790,40 €/g) ?? []).length, 2);
-  assert(box.includes('ohne An-/Abfahrt):</strong> 7.238,00 €') && box.includes('Fahrerexpress-Anteil 20 %:</strong> − 1.447,60 €') && box.includes('Ihr Netto-Fahreranteil (80 %):</strong> 5.790,40 €'));
+  assertEquals((box.match(/5\.790,40 €/g) ?? []).length, 1);
+  assert(!/7\.238,00|1\.447,60|Fahrerexpress-Anteil|Netto-Fahreranteil|Netto-Auftragswert|20 %|80 %|Provision/.test(box), box);
   assertEquals((box.match(/263,20 €/g) ?? []).length, 1);
   assert(box.includes(PROGNOSE_HINWEIS));
   assert(/<\/table><p[^>]*><strong>Hinweis zur Vergütung:<\/strong>/.test(box), 'Hinweis steht direkt unter dem Vergütungsblock');
@@ -109,8 +109,8 @@ Deno.test('Verbindliche Zuweisungsmail: dynamisch 5 geplante Tage und exakt 1.31
   const box = renderDriverCompensationBox(s.job_lines!, true, true);
   assert(box.includes('Berechnungsgrundlage:</strong> 5 geplante Einsatztage'));
   assert(!box.includes('22 geplante Einsatztage'));
-  assertEquals((box.match(/1\.316,00 €/g) ?? []).length, 2);
-  assert(box.includes('Fahrerexpress-Anteil 20 %:</strong> − 329,00 €'));
+  assertEquals((box.match(/1\.316,00 €/g) ?? []).length, 1);
+  assert(!/Fahrerexpress-Anteil|− 329,00 €|20 %|80 %/.test(box), box);
   assertEquals((box.match(/263,20 €/g) ?? []).length, 1);
   assert(box.includes(PROGNOSE_HINWEIS));
 });
@@ -119,5 +119,7 @@ Deno.test('Neuer Auftrag ab Stichtag: Fernverkehr 450 € × 5 Tage → Box 1.68
   const s = createOfferSnapshot({ ...job, created_at: '2026-12-02T11:00:00Z' }, a({ end_date: '2026-11-20T00:00:00Z' }));
   assertEquals([s.binding_allowed, s.commission_pct], [true, 25]);
   const box = renderDriverCompensationBox(s.job_lines!, true, true);
-  for (const expected of ['font-weight:800;">1.687,50 €</p>', '<strong>337,50 €</strong> netto je Einsatztag', 'ohne An-/Abfahrt):</strong> 2.250,00 €', 'Fahrerexpress-Anteil 25 %:</strong> − 562,50 €', 'Ihr Netto-Fahreranteil (75 %):</strong> 1.687,50 €', 'Hinweis zur Vergütung:']) assert(box.includes(expected), expected);
+  for (const expected of ['font-weight:800;">1.687,50 €</p>', '<strong>337,50 €</strong> netto je Einsatztag', 'Hinweis zur Vergütung:']) assert(box.includes(expected), expected);
+  assertEquals(box.split('1.687,50 €').length - 1, 1);
+  assert(!/2\.250,00|562,50|Fahrerexpress-Anteil|Netto-Fahreranteil|25 %|75 %/.test(box), box);
 });
