@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CUSTOMER_TERMS_VERSION, CUSTOMER_CONFIRMATION_TEXT } from '@/lib/customerConfirmation';
+import { ZAHLUNGSHINWEIS_FORMULAR } from '@/lib/zahlungsbedingungen';
 import { EVENT_TAETIGKEITEN } from '@/lib/eventTaetigkeiten';
 import { scrollToBookingForm } from "@/lib/bookingNavigation";
 import TarifCardText, { PreiskartenHinweis, PreiskartenRechtshinweis } from "@/components/TarifCardText";
@@ -1219,6 +1220,11 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                     </div>
                   )}
                   
+                  <div className="bg-muted border border-border rounded-lg p-3" data-testid="zahlungshinweis">
+                    <h4 className="font-semibold text-foreground mb-1">Rechnung und Zahlung</h4>
+                    <p className="text-sm text-foreground [overflow-wrap:anywhere]">{ZAHLUNGSHINWEIS_FORMULAR}</p>
+                  </div>
+
                   <div className="flex items-start space-x-2 bg-red-50 border border-red-200 rounded-lg p-3">
                     <Checkbox
                       id="conditions"

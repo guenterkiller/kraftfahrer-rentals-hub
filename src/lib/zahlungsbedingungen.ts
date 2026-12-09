@@ -9,6 +9,9 @@ export const ZAHLUNGSFRIST_BANKARBEITSTAGE = 2;
 export const RECHNUNGSSTELLUNG_TEXT =
   'Rechnungsstellung wöchentlich jeweils freitags über die bis dahin tatsächlich erbrachten, abrechenbaren Leistungen (geleistete Einsatztage, angefangene Mehrstunden, gefahrene Kilometer und gegebenenfalls angefallene Zuschläge); nicht erbrachte Leistungen werden nicht vorab berechnet. Verlängerungen und Änderungen werden entsprechend berücksichtigt';
 export const ZAHLUNGSZIEL_TEXT = 'Zahlungsziel: 2 Bankarbeitstage nach Rechnungserhalt, ohne Abzug.';
+/** Kurzhinweis im Buchungsformular direkt vor der Zustimmung; inhaltsgleich mit Abschnitt 8 der Kundenbedingungen. */
+export const ZAHLUNGSHINWEIS_FORMULAR =
+  'Rechnungsstellung wöchentlich freitags für erbrachte Leistungen. Zahlungsziel: 2 Bankarbeitstage nach Rechnungserhalt, ohne Abzug. Individuell vereinbarte Zahlungspläne haben Vorrang.';
 export const BANKARBEITSTAG_DEFINITION =
   'Bankarbeitstage sind Montag bis Freitag mit Ausnahme bundesweiter gesetzlicher Feiertage.';
 

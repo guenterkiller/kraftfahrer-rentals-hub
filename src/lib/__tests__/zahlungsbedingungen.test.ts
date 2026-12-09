@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { istBankarbeitstag, zahlungFaelligAm, rechnungstagFuerLeistung, ZAHLUNGSZIEL_TEXT, RECHNUNGSSTELLUNG_TEXT } from '../zahlungsbedingungen';
+import { readFileSync } from 'node:fs';
+import { ZAHLUNGSHINWEIS_FORMULAR, istBankarbeitstag, zahlungFaelligAm, rechnungstagFuerLeistung, ZAHLUNGSZIEL_TEXT, RECHNUNGSSTELLUNG_TEXT } from '../zahlungsbedingungen';
 import * as web from '../customerConfirmation';
 import * as server from '../../../supabase/functions/_shared/customer-confirmation';
 
@@ -61,5 +62,25 @@ describe('Kundenbedingungen: neue Fassung nur für neue Bestätigungen', () => {
   it('Seitentexte nennen dieselbe Regel', () => {
     expect(ZAHLUNGSZIEL_TEXT).toContain('2 Bankarbeitstage nach Rechnungserhalt, ohne Abzug');
     expect(RECHNUNGSSTELLUNG_TEXT).toContain('wöchentlich jeweils freitags');
+  });
+});
+
+describe('Buchungsformular: Zahlungshinweis vor der Zustimmung', () => {
+  it('nennt exakt den freigegebenen Wortlaut', () => {
+    expect(ZAHLUNGSHINWEIS_FORMULAR).toBe('Rechnungsstellung wöchentlich freitags für erbrachte Leistungen. Zahlungsziel: 2 Bankarbeitstage nach Rechnungserhalt, ohne Abzug. Individuell vereinbarte Zahlungspläne haben Vorrang.');
+  });
+  it('stimmt mit der Fassung der Kundenbedingungen überein', () => {
+    expect(web.CUSTOMER_TERMS_VERSION).toBe('auftraggeber-f3286b1d62fcfb2b');
+    expect(web.CUSTOMER_TERMS_TEXT).toContain('2 Bankarbeitstagen nach Rechnungserhalt ohne Abzug');
+    expect(web.CUSTOMER_TERMS_TEXT).toContain('Individuell vereinbarte Zahlungspläne haben Vorrang.');
+  });
+  it('steht im Formular vor dem Zustimmungshaken, ohne zusätzliche Checkbox', () => {
+    const src = readFileSync('src/components/SimpleBookingForm.tsx', 'utf8');
+    const hinweis = src.indexOf('{ZAHLUNGSHINWEIS_FORMULAR}');
+    const haken = src.indexOf('id="conditions"');
+    expect(hinweis).toBeGreaterThan(0);
+    expect(hinweis).toBeLessThan(haken);
+    expect(src.slice(hinweis, haken)).not.toContain('<Checkbox\n                      id="zahlung');
+    expect(src.match(/setAgreedToConditions\(checked/g)).toHaveLength(1);
   });
 });
