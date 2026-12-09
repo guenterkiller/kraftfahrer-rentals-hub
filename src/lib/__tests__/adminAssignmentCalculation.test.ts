@@ -104,3 +104,67 @@ describe("CE-Honorar im vorhandenen Zuweisungsdialog", () => {
     expect(view.missing.length).toBeGreaterThan(0);
   });
 });
+
+// Fernfahrer-Zuweisung: Fall 14.12.2026–08.01.2027 (26 Kalendertage, Feiertage 25.12. und 01.01. an Freitagen), Auftragseingang nach dem Stichtag.
+import { buildDriverOfferView as ffView } from '../driverOfferRemuneration';
+import { agreementNote as ffNote, agreementErrors as ffErrors } from '../offerReadiness';
+import { manualUnitsRequired, fernfahrerMaxUnits, automaticPaidUnits as ffAuto, FERNFAHRER_WEEKLY_RATE } from '../adminAssignmentCalculation';
+import { readFileSync as ffRead } from 'node:fs';
+
+describe('Fernfahrer-Wochenpreis im Zuweisungsdialog', () => {
+  const job = { tarif_type: 'fernfahrer', created_at: '2026-12-09T13:34:21Z', einsatzort: 'Musterweg 12, 38640 Goslar', company: 'TEST GmbH', customer_street: 'Musterweg', customer_house_number: '12', customer_postal_code: '38640', customer_city: 'Goslar' };
+  const assignment = (unit: 'daily' | 'weekly', rate: number, units: number) => ({
+    rate_type: unit, rate_value: rate, start_date: '2026-12-14T00:00:00.000Z', end_date: '2027-01-08T00:00:00.000Z',
+    admin_note: ffNote('', { rate, unit, units, place: 'Musterweg 12, 38640 Goslar', remunerationConfirmed: true, placeConfirmed: true }),
+  });
+  const line = (v: ReturnType<typeof ffView>, start: string) => v.lines.find(([l]) => l.startsWith(start))?.[1] ?? '';
+
+  it('Ursache der früheren Sperre: Wochen wurden nur als feiertagsfreie Mo–Fr-Wochen automatisch gezählt', () => {
+    expect(ffAuto('fernfahrer', 'weekly', '2026-12-14', '2027-01-08')).toBeNull();
+  });
+  it('Fernfahrer-Einheiten müssen ausdrücklich eingetragen werden; CE-Woche und übrige Tagessätze bleiben automatisch', () => {
+    expect(manualUnitsRequired('fernfahrer', 'weekly')).toBe(true);
+    expect(manualUnitsRequired('fernfahrer', 'daily')).toBe(true);
+    expect(manualUnitsRequired('lkw_ce', 'hourly')).toBe(true);
+    expect(manualUnitsRequired('lkw_ce_woche', 'weekly')).toBe(false);
+    expect(manualUnitsRequired('lkw_ce', 'daily')).toBe(false);
+    expect(manualUnitsRequired('baumaschine', 'daily')).toBe(false);
+  });
+  it('26 Kalendertage erlauben höchstens 5 Wochen bzw. 26 Einsatztage, werden aber nie selbst übernommen', () => {
+    expect(fernfahrerMaxUnits('weekly', '2026-12-14', '2027-01-08')).toBe(5);
+    expect(fernfahrerMaxUnits('daily', '2026-12-14', '2027-01-08')).toBe(26);
+  });
+  it('ohne eingetragene Anzahl bleibt der Versand gesperrt', () => {
+    const a = assignment('weekly', FERNFAHRER_WEEKLY_RATE, Number.NaN);
+    expect([...ffErrors(job, a), ...ffView(job, a).missing].length).toBeGreaterThan(0);
+  });
+  it('4 Wochen × 2.121,06 €: keine Sperre, 25 %, Fahrer netto 6.363,18 €', () => {
+    const a = assignment('weekly', FERNFAHRER_WEEKLY_RATE, 4);
+    const v = ffView(job, a);
+    expect([...ffErrors(job, a), ...v.missing]).toEqual([]);
+    expect(v.mode).toBe('binding'); expect(v.pct).toBe(25);
+    expect(line(v, 'Fahrerhonorar netto vor Provision')).toMatch(/2\.121,06.*× 4 = 8\.484,24/);
+    expect(line(v, 'Vermittlungsprovision')).toMatch(/25 % = 2\.121,06/);
+    expect(line(v, 'Verbleibende Nettovergütung')).toMatch(/6\.363,18/);
+  });
+  it('18 Einsatztage × 450 €: keine Sperre, 25 %, Fahrer netto 6.075,00 €', () => {
+    const a = assignment('daily', 450, 18);
+    const v = ffView(job, a);
+    expect([...ffErrors(job, a), ...v.missing]).toEqual([]);
+    expect(v.pct).toBe(25); expect(line(v, 'Verbleibende Nettovergütung')).toMatch(/6\.075,00/);
+  });
+  it('mehr Wochen oder Tage als der Zeitraum hergibt bleiben gesperrt', () => {
+    expect(ffView(job, assignment('weekly', FERNFAHRER_WEEKLY_RATE, 6)).missing.length).toBeGreaterThan(0);
+    expect(ffView(job, assignment('daily', 450, 27)).missing.length).toBeGreaterThan(0);
+  });
+  it('Bestandsschutz: vor dem 02.12.2026 eingegangener Auftrag bleibt bei 20 %', () => {
+    const v = ffView({ ...job, created_at: '2026-11-10T08:00:00Z' }, assignment('weekly', FERNFAHRER_WEEKLY_RATE, 4));
+    expect(v.pct).toBe(20);
+  });
+  it('Dialog bietet die feste Fernfahrer-Wochenoption und sperrt den Versand ohne Fahrer', () => {
+    const src = ffRead('src/components/AdminAssignmentDialog.tsx', 'utf8');
+    expect(src).toContain('Fernfahrer-Wochenpreis – 2.121,06 € netto / 5 abrechenbare Einsatztage');
+    expect(src).toContain('setRateValue("2121.06")');
+    expect(src).toMatch(/disabled=\{isAssigning \|\| !selectedDriverId \|\| offerErrors\.length > 0/);
+  });
+});

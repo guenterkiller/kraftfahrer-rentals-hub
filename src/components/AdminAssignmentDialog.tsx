@@ -19,6 +19,9 @@ import {
   automaticPaidUnits,
   calculateCeAssignmentRemuneration,
   parseAssignmentPeriod,
+  manualUnitsRequired,
+  fernfahrerMaxUnits,
+  calendarDayCount,
 } from '@/lib/adminAssignmentCalculation';
 
 interface AdminAssignmentDialogProps {
@@ -261,7 +264,11 @@ export function AdminAssignmentDialog({
   const effectiveRateType = isCeWeeklyTarif ? (ceCalculation?.rateType ?? "weekly") : rateType;
   const effectiveRateValue = isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : rateValue;
   const automaticUnits = automaticPaidUnits(jobData?.tarif_type, effectiveRateType, startDate, endDate);
-  const effectivePaidUnits = effectiveRateType === "hourly" ? Number(paidCount) : (automaticUnits ?? Number.NaN);
+  const isFernfahrerTarif = jobData?.tarif_type === "fernfahrer";
+  const unitsManual = manualUnitsRequired(jobData?.tarif_type, effectiveRateType);
+  const effectivePaidUnits = unitsManual ? (paidCount.trim() ? Number(paidCount) : Number.NaN) : (automaticUnits ?? Number.NaN);
+  const fernfahrerMax = isFernfahrerTarif && effectiveRateType !== "hourly" ? fernfahrerMaxUnits(effectiveRateType, startDate, endDate) : null;
+  const periodCalendarDays = calendarDayCount(startDate, endDate);
   const rateCents = Number.isFinite(Number(effectiveRateValue)) && Number(effectiveRateValue) > 0
     ? Math.round(Number(effectiveRateValue) * 100)
     : null;
@@ -689,6 +696,10 @@ export function AdminAssignmentDialog({
                       setRateType("weekly");
                       setRateValue("1645");
                       break;
+                    case "weekly_2121":
+                      setRateType("weekly");
+                      setRateValue("2121.06");
+                      break;
                     case "weekly_custom":
                       setRateType("weekly");
                       setRateValue("");
@@ -706,13 +717,14 @@ export function AdminAssignmentDialog({
                   <SelectItem value="daily_489">Tagessatz – Baumaschinenführer / Fahrmischerfahrer / Event-Tourneepauschale – 489,00 €</SelectItem>
                   <SelectItem value="daily_custom">Tagessatz (individuell)</SelectItem>
                   <SelectItem value="weekly_1645">Wochenpreis – LKW-Fahrer CE – 1.645,00 € (5 Einsatztage)</SelectItem>
+                  <SelectItem value="weekly_2121">Fernfahrer-Wochenpreis – 2.121,06 € netto / 5 abrechenbare Einsatztage</SelectItem>
                   <SelectItem value="weekly_custom">Wochenpreis (individuell)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div>
-              <Label htmlFor="driver-rate">Vergütungsgrundlage netto vor Provision (€ {rateType === "daily" ? "je Einsatztag" : rateType === "weekly" ? "je Woche" : "je Stunde"})</Label>
+              <Label htmlFor="driver-rate">Vergütungsgrundlage netto vor Provision (€ {rateType === "daily" ? "je Einsatztag" : rateType === "weekly" ? (isFernfahrerTarif ? "je 5 abrechenbare Einsatztage" : "je Woche") : "je Stunde"})</Label>
               <Input
                 type="number"
                 value={rateValue}
@@ -763,10 +775,19 @@ export function AdminAssignmentDialog({
             </p>
           </div>
 
-          {!isCeWeeklyTarif && rateType === "hourly" && (
+          {unitsManual && (
             <div className="space-y-2">
-              <Label htmlFor="paid-units">Vergütete Stunden *</Label>
-              <Input id="paid-units" type="number" min="0" step="0.25" value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
+              <Label htmlFor="paid-units">
+                {effectiveRateType === "hourly" ? "Vergütete Stunden *" : effectiveRateType === "weekly" ? "Vereinbarte vergütete Wochen (je 5 abrechenbare Einsatztage) *" : "Vereinbarte vergütete Einsatztage *"}
+              </Label>
+              <Input id="paid-units" type="number" min="0" step={effectiveRateType === "hourly" ? "0.25" : "1"} value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
+              {isFernfahrerTarif && effectiveRateType !== "hourly" && (
+                <p className="text-xs text-muted-foreground" data-testid="fernfahrer-units-hint">
+                  Bitte die tatsächlich vereinbarte Anzahl eintragen; die Kalendertage des Zeitraums werden nicht automatisch übernommen.
+                  {periodCalendarDays !== null && fernfahrerMax !== null && ` Zeitraum: ${periodCalendarDays} Kalendertage, höchstens ${fernfahrerMax} ${effectiveRateType === "weekly" ? "Wochen" : "Einsatztage"}.`}
+                  {effectiveRateType === "weekly" && " Ein Angebot enthält nur eine Abrechnungseinheit: Wochenpreis für volle 5-Tage-Blöcke; zusätzliche einzelne Einsatztage zu 450,00 € sind darin nicht enthalten und gesondert zu vereinbaren."}
+                </p>
+              )}
             </div>
           )}
 
@@ -782,8 +803,9 @@ export function AdminAssignmentDialog({
               </>
             ) : totalNetCents !== null && unitNetCents !== null ? (
               <>
-                <p><span className="text-muted-foreground">Vergütete Einheiten:</span> {effectivePaidUnits} {effectiveRateType === "daily" ? "Einsatztage" : effectiveRateType === "weekly" ? "Wochen" : "Stunden"}</p>
+                <p><span className="text-muted-foreground">Vergütete Einheiten:</span> <strong data-testid="paid-units-shown">{effectivePaidUnits}</strong> {effectiveRateType === "daily" ? "Einsatztage" : effectiveRateType === "weekly" ? (isFernfahrerTarif ? "Wochen (je 5 abrechenbare Einsatztage)" : "Wochen") : "Stunden"}</p>
                 <p><span className="text-muted-foreground">Fahrer-Netto je Einheit:</span> {formatEuro(unitNetCents / 100)}</p>
+                <p className="text-xs text-muted-foreground">Berechnung: {effectivePaidUnits} × {formatEuro(Number(effectiveRateValue))} vor Provision − {selectedCommissionPct} % = {formatEuro(totalNetCents / 100)}</p>
                 <p className="text-base"><span className="text-muted-foreground">Gesamtes Fahrerhonorar netto:</span> <strong data-testid="total-net">{formatEuro(totalNetCents / 100)}</strong></p>
               </>
             ) : (

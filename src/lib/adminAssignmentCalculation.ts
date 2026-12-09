@@ -92,6 +92,25 @@ export function calculateCeAssignmentRemuneration(startDate: string, endDate: st
   };
 }
 
+export const FERNFAHRER_WEEKLY_RATE = 2121.06;
+export const FERNFAHRER_WEEK_DAYS = 5;
+
+/**
+ * Einheiten, die der Administrator ausdrücklich eintragen muss: Stunden immer; beim Fernfahrertarif auch
+ * Einsatztage und Wochen, weil Kalendertage des Zeitraums nie automatisch vergütete Einheiten sind.
+ */
+export function manualUnitsRequired(tarifType: unknown, rateType: "hourly" | "daily" | "weekly"): boolean {
+  if (tarifType === "lkw_ce_woche") return false;
+  return rateType === "hourly" || tarifType === "fernfahrer";
+}
+
+/** Höchstzahl eintragbarer Fernfahrer-Einheiten im Zeitraum: Tage = Kalendertage, Wochen = volle 5-Tage-Blöcke. */
+export function fernfahrerMaxUnits(rateType: "daily" | "weekly", startDate: string, endDate: string): number | null {
+  const days = calendarDayCount(startDate, endDate);
+  if (days === null) return null;
+  return rateType === "weekly" ? Math.floor(days / FERNFAHRER_WEEK_DAYS) : days;
+}
+
 /** Vorhandene Einheiten für die übrigen Dialogtarife; Stunden bleiben manuell erforderlich. */
 export function automaticPaidUnits(
   tarifType: unknown,
