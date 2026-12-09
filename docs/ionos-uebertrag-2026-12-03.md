@@ -28,7 +28,7 @@ Einführung nur mit gesonderter Freigabe und in dieser Reihenfolge: Text freigeb
 
 ## Bereitstellung: Reihenfolge und Ausfallwarnung
 
-Vorschau und Live-Seite nutzen dasselbe Backend. Die Anfrage-Funktion nimmt nur die aktuelle Fassung der Kundenbedingungen an (`auftraggeber-37ee992f77d0d677`). Website und Serverfunktionen können nicht im selben Augenblick wechseln.
+Vorschau und Live-Seite nutzen dasselbe Backend. Die Anfrage-Funktion nimmt nur die aktuelle Fassung der Kundenbedingungen an (`auftraggeber-f3286b1d62fcfb2b`). Website und Serverfunktionen können nicht im selben Augenblick wechseln.
 
 Zwischen beiden Schritten werden Anfragen über das Buchungsformular mit dem Hinweis „Fassung … nicht aktuell. Bitte laden Sie das Formular erneut“ abgelehnt. Es gehen keine Daten verloren und es entsteht kein falscher Auftrag, aber Kunden können in dieser Zeit nicht absenden. Eine Übergangslösung, die beide Fassungen annimmt, wurde bewusst nicht gebaut: Sie würde Bedingungen speichern, die der Kunde so nicht gesehen hat.
 
@@ -53,3 +53,9 @@ Ermittelt aus allen seit `33e15e90` geänderten Serverdateien samt gemeinsamer M
 - iPhone-Foto (HEIC) beim Unterlagen-Upload ungeprüft.
 - Apache-Regeln nur am Paket geprüft, nicht live.
 - Vertragsentwurf § 3 braucht rechtliche Prüfung und eigene Freigabe.
+
+## Nachtrag 09.12.2026: Zahlungsziel für neue Kundenaufträge
+
+- Neue Fassung der Kundenbedingungen `auftraggeber-f3286b1d62fcfb2b` (vorher `auftraggeber-37ee992f77d0d677`): wöchentliche Rechnung jeweils freitags über erbrachte Leistungen, Zahlung innerhalb von 2 Bankarbeitstagen nach Rechnungserhalt ohne Abzug (Montag bis Freitag, ohne bundesweite gesetzliche Feiertage), individuelle Zahlungspläne haben Vorrang, frühere Fassungen gelten für ihre Aufträge fort.
+- Bestandsschutz: Jede Anfrage trägt ihren bei Bestätigung gespeicherten, unveränderlichen Bedingungstext. Stand 09.12.2026: 5 Anfragen mit Fassung `b598fc8b…` und 1 Anfrage vom 09.12.2026 13:34 UTC mit Fassung `37ee992f…`, alle mit 7 Kalendertagen; 79 ältere ohne gespeicherte Fassung.
+- Für diese Änderung allein ist nur `submit-fahrer-anfrage` gemeinsam mit der Website bereitzustellen (Reihenfolge und Ausfallwarnung wie oben). Kundenmails nennen kein Zahlungsziel und bleiben unverändert.

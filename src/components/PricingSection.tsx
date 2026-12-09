@@ -257,7 +257,7 @@ const PricingSection = () => {
             <CardTitle className="text-base">Wichtiger Hinweis</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            <p>Alle Fahrer arbeiten selbstständig als Subunternehmer. Vermittlung nach § 652 BGB (Maklervertrag). Fahrzeuge werden nicht gestellt. Abrechnung erfolgt über Fahrerexpress nach Abschluss des Einsatzes; Zahlungsziel 7 Kalendertage netto ab Rechnungsdatum.</p>
+            <p>Alle Fahrer arbeiten selbstständig als Subunternehmer. Vermittlung nach § 652 BGB (Maklervertrag). Fahrzeuge werden nicht gestellt. Abrechnung erfolgt über Fahrerexpress wöchentlich jeweils freitags über die erbrachten Leistungen; Zahlungsziel 2 Bankarbeitstage nach Rechnungserhalt, ohne Abzug.</p>
           </CardContent>
         </Card>
       </div>

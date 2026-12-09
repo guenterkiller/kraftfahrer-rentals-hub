@@ -1,4 +1,5 @@
 import Navigation from "@/components/Navigation";
+import { RECHNUNGSSTELLUNG_TEXT, ZAHLUNGSZIEL_TEXT, BANKARBEITSTAG_DEFINITION } from "@/lib/zahlungsbedingungen";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -470,11 +471,11 @@ const PreiseUndAblauf = () => {
                 <ul className="space-y-2 text-muted-foreground">
                   <li className="flex items-start gap-2">
                     <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
-                    <span>Rechnungsstellung nach Einsatzende auf Grundlage der tatsächlich geleisteten Einsatztage, angefangenen Mehrstunden, gefahrenen Kilometer und gegebenenfalls angefallenen Zuschläge (Verlängerungen und Änderungen werden entsprechend berücksichtigt)</span>
+                    <span>{RECHNUNGSSTELLUNG_TEXT}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
-                    <span>Zahlungsziel: 7 Kalendertage netto ab Rechnungsdatum</span>
+                    <span>{ZAHLUNGSZIEL_TEXT} {BANKARBEITSTAG_DEFINITION}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
@@ -507,7 +508,7 @@ const PreiseUndAblauf = () => {
                 </div>
                 <div>
                   <h3 className="font-semibold text-lg mb-2">4. Abrechnung</h3>
-                  <p className="text-muted-foreground">Vertragspartner des Auftraggebers ist die Fahrerexpress-Agentur. Die Rechnungsstellung erfolgt nach Einsatzende durch die Fahrerexpress-Agentur gemäß Auftragsbestätigung.</p>
+                  <p className="text-muted-foreground">Vertragspartner des Auftraggebers ist die Fahrerexpress-Agentur. Die Rechnungsstellung erfolgt wöchentlich jeweils freitags über die bis dahin erbrachten Leistungen durch die Fahrerexpress-Agentur gemäß Auftragsbestätigung.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-lg mb-2">5. Verbot der Direktbeauftragung</h3>

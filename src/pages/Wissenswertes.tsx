@@ -424,7 +424,7 @@ const Wissenswertes = () => {
                 </div>
                 <div>
                   <h4 className="font-semibold text-lg mb-2">4. Abrechnung</h4>
-                  <p className="text-muted-foreground">Der Auftraggeber erhält nach Einsatzende eine Rechnung der Fahrerexpress-Agentur gemäß Auftragsbestätigung.</p>
+                  <p className="text-muted-foreground">Der Auftraggeber erhält wöchentlich jeweils freitags eine Rechnung der Fahrerexpress-Agentur über die bis dahin erbrachten Leistungen gemäß Auftragsbestätigung.</p>
                 </div>
                 <div>
                   <h4 className="font-semibold text-lg mb-2">5. Verbot der Direktbeauftragung</h4>
