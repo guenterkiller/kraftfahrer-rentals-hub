@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { agreementErrors } from '../_shared/offer-readiness.ts';
-import { buildDriverOfferView, commissionPctForTarif } from '../_shared/driver-offer-remuneration.ts';
+import { buildDriverOfferView, commissionPctForTarif, fernfahrerTarifError } from '../_shared/driver-offer-remuneration.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -131,7 +131,8 @@ Deno.serve(async (req) => {
     }
 
     const candidate = { rate_type: rateType, rate_value: rateValue, start_date: startDate, end_date: endDate, admin_note: note };
-    const issues = [...new Set([...agreementErrors(job, candidate), ...buildDriverOfferView(job, candidate).missing])];
+    const tarifIssue = fernfahrerTarifError(job, candidate);
+    const issues = [...new Set([...(tarifIssue ? [tarifIssue] : []), ...agreementErrors(job, candidate), ...buildDriverOfferView(job, candidate).missing])];
     if (issues.length) return new Response(JSON.stringify({ error: 'Versand gesperrt: ' + issues.join(' '), missing: issues }), {
       status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

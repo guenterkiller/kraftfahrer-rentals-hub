@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { loadAdminContact } from '@/lib/adminContact';
 import { commissionPctForTarif, splitCommission } from '@/lib/driverOfferCommission';
-import { buildDriverOfferView } from '@/lib/driverOfferRemuneration';
+import { buildDriverOfferView, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL } from '@/lib/driverOfferRemuneration';
 import { sendAssignmentNotifications } from '@/lib/assignmentNotifications';
 import { formatEuro } from '@/lib/kostenUebersicht';
 import {
@@ -261,10 +261,11 @@ export function AdminAssignmentDialog({
 
   const isCeWeeklyTarif = jobData?.tarif_type === "lkw_ce_woche";
   const ceCalculation = isCeWeeklyTarif ? calculateCeAssignmentRemuneration(startDate, endDate, jobData?.created_at) : null;
-  const effectiveRateType = isCeWeeklyTarif ? (ceCalculation?.rateType ?? "weekly") : rateType;
-  const effectiveRateValue = isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : rateValue;
-  const automaticUnits = automaticPaidUnits(jobData?.tarif_type, effectiveRateType, startDate, endDate);
   const isFernfahrerTarif = jobData?.tarif_type === "fernfahrer";
+  // Fernfahrerauftrag: allein der gebuchte Tarif (450 € je Einsatztag, Staffel je 5 Einsatztage); keine freie Einheit, kein freier Satz.
+  const effectiveRateType = isCeWeeklyTarif ? (ceCalculation?.rateType ?? "weekly") : isFernfahrerTarif ? "daily" : rateType;
+  const effectiveRateValue = isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : isFernfahrerTarif ? "450" : rateValue;
+  const automaticUnits = automaticPaidUnits(jobData?.tarif_type, effectiveRateType, startDate, endDate);
   const unitsManual = manualUnitsRequired(jobData?.tarif_type, effectiveRateType);
   const effectivePaidUnits = unitsManual ? (paidCount.trim() ? Number(paidCount) : Number.NaN) : (automaticUnits ?? Number.NaN);
   const fernfahrerMax = isFernfahrerTarif && effectiveRateType !== "hourly" ? fernfahrerMaxUnits(effectiveRateType, startDate, endDate) : null;
@@ -278,7 +279,8 @@ export function AdminAssignmentDialog({
   // Satz automatisch je Tarifposition (ab 450,00 € netto je Einheit 25 %, darunter 20 %; Altaufträge unverändert); serverseitig ebenso erzwungen.
   const autoCommissionPct = commissionPctForTarif(jobData?.tarif_type, effectiveRateValue, jobData?.created_at);
   const selectedCommissionPct = autoCommissionPct ?? Number(commissionPct);
-  const totalNetCents = grossCents !== null ? splitCommission(grossCents, selectedCommissionPct).driverCents : null;
+  const staffel = isFernfahrerTarif ? fernfahrerStaffel(effectivePaidUnits, selectedCommissionPct) : null;
+  const totalNetCents = staffel ? staffel.driverCents : grossCents !== null ? splitCommission(grossCents, selectedCommissionPct).driverCents : null;
   const unitNetCents = rateCents !== null ? splitCommission(rateCents, selectedCommissionPct).driverCents : null;
 
   const previewJob = {
@@ -298,10 +300,12 @@ export function AdminAssignmentDialog({
       place: assignmentPlace?.place ?? "",
       remunerationConfirmed: true,
       placeConfirmed: assignmentPlace !== null,
+      ...(isFernfahrerTarif ? { staffel: FERNFAHRER_STAFFEL } : {}),
     }),
   };
   const offerView = buildDriverOfferView(previewJob, previewAssignment);
-  const offerErrors = [...new Set([...agreementErrors(previewJob, previewAssignment), ...offerView.missing])];
+  const tarifError = fernfahrerTarifError(previewJob, previewAssignment);
+  const offerErrors = [...new Set([...(tarifError ? [tarifError] : []), ...agreementErrors(previewJob, previewAssignment), ...offerView.missing])];
   const visibleOfferErrors = ceCalculation
     ? offerErrors.filter((issue) => issue !== 'Vergütete Einheiten (Tage/Wochen/Stunden) nicht eindeutig bestimmbar')
     : offerErrors;
@@ -662,6 +666,12 @@ export function AdminAssignmentDialog({
               <p className="font-medium">CE-Vergütung automatisch aus Tarif und Einsatzdaten</p>
               <p className="mt-1 text-xs text-muted-foreground">Volle Mo–Fr-Wochen und reguläre Resttage werden ohne manuelle Wochenangabe berechnet. Der Fahrer-Nettobetrag erscheint unten.</p>
             </div>
+          ) : isFernfahrerTarif ? (
+            <div className="rounded-md border border-border bg-muted/40 p-3 text-sm" data-testid="fernfahrer-tarif">
+              <p className="font-medium">Gebuchter Tarif des Kunden: Fernfahrer-Pauschale</p>
+              <p className="mt-1">450,00 € netto je Einsatztag · 2.121,06 € netto je 5 abrechenbare Einsatztage</p>
+              <p className="mt-1 text-xs text-muted-foreground">Der Tarif ist durch die Kundenanfrage festgelegt und hier nicht änderbar. Das Fahrerhonorar wird aus den unten eingetragenen vereinbarten abrechenbaren Einsatztagen berechnet.</p>
+            </div>
           ) : (
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -696,10 +706,6 @@ export function AdminAssignmentDialog({
                       setRateType("weekly");
                       setRateValue("1645");
                       break;
-                    case "weekly_2121":
-                      setRateType("weekly");
-                      setRateValue("2121.06");
-                      break;
                     case "weekly_custom":
                       setRateType("weekly");
                       setRateValue("");
@@ -717,14 +723,13 @@ export function AdminAssignmentDialog({
                   <SelectItem value="daily_489">Tagessatz – Baumaschinenführer / Fahrmischerfahrer / Event-Tourneepauschale – 489,00 €</SelectItem>
                   <SelectItem value="daily_custom">Tagessatz (individuell)</SelectItem>
                   <SelectItem value="weekly_1645">Wochenpreis – LKW-Fahrer CE – 1.645,00 € (5 Einsatztage)</SelectItem>
-                  <SelectItem value="weekly_2121">Fernfahrer-Wochenpreis – 2.121,06 € netto / 5 abrechenbare Einsatztage</SelectItem>
                   <SelectItem value="weekly_custom">Wochenpreis (individuell)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div>
-              <Label htmlFor="driver-rate">Vergütungsgrundlage netto vor Provision (€ {rateType === "daily" ? "je Einsatztag" : rateType === "weekly" ? (isFernfahrerTarif ? "je 5 abrechenbare Einsatztage" : "je Woche") : "je Stunde"})</Label>
+              <Label htmlFor="driver-rate">Vergütungsgrundlage netto vor Provision (€ {rateType === "daily" ? "je Einsatztag" : rateType === "weekly" ? "je Woche" : "je Stunde"})</Label>
               <Input
                 type="number"
                 value={rateValue}
@@ -777,15 +782,12 @@ export function AdminAssignmentDialog({
 
           {unitsManual && (
             <div className="space-y-2">
-              <Label htmlFor="paid-units">
-                {effectiveRateType === "hourly" ? "Vergütete Stunden *" : effectiveRateType === "weekly" ? "Vereinbarte vergütete Wochen (je 5 abrechenbare Einsatztage) *" : "Vereinbarte vergütete Einsatztage *"}
-              </Label>
-              <Input id="paid-units" type="number" min="0" step={effectiveRateType === "hourly" ? "0.25" : "1"} value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
-              {isFernfahrerTarif && effectiveRateType !== "hourly" && (
+              <Label htmlFor="paid-units">{isFernfahrerTarif ? "Vereinbarte abrechenbare Einsatztage *" : "Vergütete Stunden *"}</Label>
+              <Input id="paid-units" type="number" min="0" step={isFernfahrerTarif ? "1" : "0.25"} value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
+              {isFernfahrerTarif && (
                 <p className="text-xs text-muted-foreground" data-testid="fernfahrer-units-hint">
-                  Bitte die tatsächlich vereinbarte Anzahl eintragen; die Kalendertage des Zeitraums werden nicht automatisch übernommen.
-                  {periodCalendarDays !== null && fernfahrerMax !== null && ` Zeitraum: ${periodCalendarDays} Kalendertage, höchstens ${fernfahrerMax} ${effectiveRateType === "weekly" ? "Wochen" : "Einsatztage"}.`}
-                  {effectiveRateType === "weekly" && " Ein Angebot enthält nur eine Abrechnungseinheit: Wochenpreis für volle 5-Tage-Blöcke; zusätzliche einzelne Einsatztage zu 450,00 € sind darin nicht enthalten und gesondert zu vereinbaren."}
+                  Bitte die tatsächlich mit dem Auftraggeber vereinbarte Anzahl eintragen.
+                  {periodCalendarDays !== null && ` Der Zeitraum umfasst ${periodCalendarDays} Kalendertage; das ist nur die unverbindliche Vorkalkulation und wird nicht als vereinbarte Einsatztage übernommen (höchstens ${fernfahrerMax ?? periodCalendarDays}).`}
                 </p>
               )}
             </div>
@@ -800,6 +802,13 @@ export function AdminAssignmentDialog({
                 <p><span className="text-muted-foreground">Fahrer-Netto je regulärem Mo–Fr-Einsatztag:</span> <strong>{formatEuro(ceCalculation.dailyNetCents / 100)}</strong></p>
                 <p className="text-xs text-muted-foreground">Berechnung: {ceCalculation.paidUnits} × {formatEuro(ceCalculation.rateValue)} vor Provision − {selectedCommissionPct} % = {formatEuro(ceCalculation.totalNetCents / 100)}</p>
                 <p className="text-base"><span className="text-muted-foreground">Gesamtes Fahrerhonorar netto:</span> <strong data-testid="total-net">{formatEuro(ceCalculation.totalNetCents / 100)}</strong></p>
+              </>
+            ) : staffel ? (
+              <>
+                <p><span className="text-muted-foreground">Vereinbarte abrechenbare Einsatztage:</span> <strong data-testid="paid-units-shown">{staffel.days}</strong>{staffel.blocks > 0 && ` (${staffel.breakdown})`}</p>
+                <p><span className="text-muted-foreground">Auftragswert netto nach gebuchtem Tarif:</span> <span data-testid="staffel-formula">{staffel.formula}</span></p>
+                <p><span className="text-muted-foreground">Vermittlungsprovision {staffel.pct} % (einmal auf den Gesamtbetrag):</span> <span data-testid="staffel-commission">− {formatEuro(staffel.commissionCents / 100)}</span></p>
+                <p className="text-base"><span className="text-muted-foreground">Gesamtes Fahrerhonorar netto für den vereinbarten Einsatz:</span> <strong data-testid="total-net">{formatEuro(staffel.driverCents / 100)}</strong></p>
               </>
             ) : totalNetCents !== null && unitNetCents !== null ? (
               <>

@@ -1,0 +1,46 @@
+// Kette Zuweisung → gespeichertes Angebot (v3) → Vergütungsbox der Fahrermail. Kein Versand, keine Datenbank.
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { agreementNote, agreementErrors } from './offer-readiness.ts';
+import { createOfferSnapshot } from './binding-offer.ts';
+import { renderDriverCompensationBox } from './short-offer.ts';
+import { fernfahrerTarifError } from './driver-offer-remuneration.ts';
+
+const place = 'TEST Musterweg 12, 38640 Goslar';
+const job = (created: string) => ({ id: 'TEST', tarif_type: 'fernfahrer', tarif_label: 'Fernfahrer-Pauschale', tarif_netto: 450, created_at: created, einsatzort: place, zeitraum: '14.12.2026 – 08.01.2027' });
+const assignment = (units: number, staffel = true) => ({ rate_type: 'daily', rate_value: 450, start_date: '2026-12-14T00:00:00.000Z', end_date: '2027-01-08T00:00:00.000Z',
+  admin_note: agreementNote('', { rate: 450, unit: 'daily', units, place, remunerationConfirmed: true, placeConfirmed: true, ...(staffel ? { staffel: 'fernfahrer_5' } : {}) }) });
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+const value = (lines: [string, string][], start: string) => (lines.find(([l]) => l.startsWith(start))?.[1] ?? '').replace(/\u00a0/g, ' ');
+
+Deno.test('Fernfahrer 26 vereinbarte Einsatztage: Angebot und Fahrermail nennen 11.055,30 € / 2.763,83 € / 8.291,47 €', () => {
+  const j = job('2026-12-09T13:34:21Z'), a = assignment(26);
+  assertEquals(agreementErrors(j, a), []);
+  assertEquals(fernfahrerTarifError(j, a), null);
+  const snap = createOfferSnapshot(j, a);
+  assertEquals(snap.version, 3); assertEquals(snap.binding_allowed, true); assertEquals(snap.commission_pct, 25);
+  const lines = snap.job_lines!;
+  assertEquals(value(lines, 'Fahrerhonorar netto vor Provision'), '5 × 2.121,06 € je 5 abrechenbare Einsatztage + 1 × 450,00 € je Einsatztag = 11.055,30 €');
+  assertEquals(value(lines, 'Vermittlungsprovision'), '25 % = 2.763,83 € netto');
+  assertEquals(value(lines, 'Verbleibende Nettovergütung'), '8.291,47 €');
+  for (const bindingMail of [false, true]) {
+    const box = text(renderDriverCompensationBox(lines, true, bindingMail));
+    assert(box.includes('8.291,47 €') && box.includes('11.055,30 €') && box.includes('− 2.763,83 €') && box.includes('(75 %)'), box);
+    assert(box.includes('5 × 5 abrechenbare Einsatztage zum Wochenpreis + 1 zusätzlicher Einsatztag zum Tagespreis'), box);
+    assertEquals(box.split('2.763,83').length - 1, 1); // Provision genau einmal ausgewiesen
+  }
+});
+
+Deno.test('Fernfahrer 20 Tage = 4 × 2.121,06 €; 3 Tage = 3 × 450 €; Altauftrag 20 %', () => {
+  const neu = job('2026-12-09T13:34:21Z');
+  assertEquals(value(createOfferSnapshot(neu, assignment(20)).job_lines!, 'Verbleibende Nettovergütung'), '6.363,18 €');
+  assertEquals(value(createOfferSnapshot(neu, assignment(3)).job_lines!, 'Verbleibende Nettovergütung'), '1.012,50 €');
+  const alt = createOfferSnapshot(job('2026-11-10T08:00:00Z'), assignment(26));
+  assertEquals(alt.commission_pct, 20);
+  assertEquals(value(alt.job_lines!, 'Verbleibende Nettovergütung'), '8.844,24 €');
+});
+
+Deno.test('Ohne Staffelkennzeichen: neue Zuweisung abgelehnt, gespeicherte ältere Vereinbarung rechnet unverändert Satz × Tage', () => {
+  const j = job('2026-11-10T08:00:00Z'), a = assignment(5, false);
+  assert(fernfahrerTarifError(j, a));
+  assertEquals(value(createOfferSnapshot(j, a).job_lines!, 'Verbleibende Nettovergütung'), '1.800,00 €');
+});

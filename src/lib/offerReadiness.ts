@@ -3,7 +3,7 @@
 // No changes to historic assignments or immutable snapshots.
 const PREFIX = '[FAHRERANGEBOT_V1]';
 type Data = Record<string, any>;
-export type Agreement = { rate: number; unit: string; units: number; place: string; remunerationConfirmed: boolean; placeConfirmed: boolean };
+export type Agreement = { rate: number; unit: string; units: number; place: string; remunerationConfirmed: boolean; placeConfirmed: boolean; staffel?: string };
 
 export function agreementNote(note: string, agreement: Agreement): string {
   return `${PREFIX}${JSON.stringify(agreement)}\n${note}`;

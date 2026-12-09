@@ -149,6 +149,50 @@ export function fernverkehrRateOnCeTarif(job: Data, assignment: Data): boolean {
     && (job?.tarif_type === 'lkw_ce' || job?.tarif_type === 'lkw_ce_woche');
 }
 
+/** Kennzeichen in der gespeicherten Vereinbarung: Vergütung nach der gebuchten Fernfahrer-Tarifstaffel. */
+export const FERNFAHRER_STAFFEL = 'fernfahrer_5';
+export const FERNFAHRER_TAG_CENTS = 45000;
+export const FERNFAHRER_BLOCK_CENTS = 212106;
+export const FERNFAHRER_BLOCK_TAGE = 5;
+
+export type FernfahrerStaffel = { days: number; blocks: number; extraDays: number; grossCents: number; pct: 20 | 25; commissionCents: number; driverCents: number; formula: string; breakdown: string };
+
+/**
+ * Gebuchter Fernfahrertarif für die ausdrücklich vereinbarten abrechenbaren Einsatztage:
+ * je volle 5 Einsatztage 2.121,06 €, jeder weitere Einsatztag 450,00 € (wie die Kundenkalkulation).
+ * Provision einmal auf den Gesamtbetrag, kaufmännisch auf Cent gerundet; der Fahrer erhält den Rest.
+ */
+export function fernfahrerStaffel(days: unknown, pct: unknown): FernfahrerStaffel | null {
+  const n = Number(days);
+  if (!Number.isInteger(n) || n <= 0 || (pct !== 20 && pct !== 25)) return null;
+  const blocks = Math.floor(n / FERNFAHRER_BLOCK_TAGE), extraDays = n % FERNFAHRER_BLOCK_TAGE;
+  const grossCents = blocks * FERNFAHRER_BLOCK_CENTS + extraDays * FERNFAHRER_TAG_CENTS;
+  const commissionCents = Math.round(grossCents * pct / 100);
+  const parts = [
+    blocks ? `${blocks} × ${formatEuro(FERNFAHRER_BLOCK_CENTS / 100)} je 5 abrechenbare Einsatztage` : '',
+    extraDays ? `${extraDays} × ${formatEuro(FERNFAHRER_TAG_CENTS / 100)} je Einsatztag` : '',
+  ].filter(Boolean);
+  const breakdown = [
+    blocks ? `${blocks} × 5 abrechenbare Einsatztage zum Wochenpreis` : '',
+    extraDays ? `${extraDays} ${extraDays === 1 ? 'zusätzlicher Einsatztag' : 'zusätzliche Einsatztage'} zum Tagespreis` : '',
+  ].filter(Boolean).join(' + ');
+  return { days: n, blocks, extraDays, grossCents, pct, commissionCents, driverCents: grossCents - commissionCents,
+    formula: `${parts.join(' + ')} = ${formatEuro(grossCents / 100)}`, breakdown };
+}
+
+/** Staffel gilt nur für Fernfahreraufträge mit Tagespreis 450 € und ausdrücklich gekennzeichneter Vereinbarung; ältere Vereinbarungen bleiben Satz × Einheiten. */
+export function usesFernfahrerStaffel(job: Data, assignment: Data): boolean {
+  return job?.tarif_type === 'fernfahrer' && assignment?.rate_type === 'daily'
+    && Math.round(Number(assignment?.rate_value) * 100) === FERNFAHRER_TAG_CENTS
+    && (readAgreement(assignment) as Data | null)?.staffel === FERNFAHRER_STAFFEL;
+}
+
+/** Neue Zuweisungen auf Fernfahreraufträge: nur der gebuchte Tarif mit ausdrücklich vereinbarten Einsatztagen. */
+export function fernfahrerTarifError(job: Data, assignment: Data): string | null {
+  if (job?.tarif_type !== 'fernfahrer' || usesFernfahrerStaffel(job, assignment)) return null;
+  return 'Fernfahrerauftrag: Zuweisung nur nach dem gebuchten Tarif (450,00 € je Einsatztag, 2.121,06 € je 5 abrechenbare Einsatztage) mit ausdrücklich vereinbarten abrechenbaren Einsatztagen.';
+}
+
 export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferView {
   const rate = Number(assignment?.rate_value);
   const rateCents = Number.isFinite(rate) && rate > 0 ? Math.round(rate * 100) : null;
@@ -166,15 +210,16 @@ export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferVi
   if (pct === null) missing.push('Tarifart ohne festgelegte Provisionsregel');
 
   const complete = missing.length === 0 && rateCents !== null && units !== null && pct !== null;
-  const feeCents = complete && rateCents !== null && units ? Math.round(rateCents * units.units) : null;
-  const commissionCents = feeCents !== null && pct !== null ? splitCommission(feeCents, pct).commissionCents : null;
+  const staffel = complete && usesFernfahrerStaffel(job, assignment) ? fernfahrerStaffel(units?.units, pct) : null;
+  const feeCents = staffel ? staffel.grossCents : complete && rateCents !== null && units ? Math.round(rateCents * units.units) : null;
+  const commissionCents = staffel ? staffel.commissionCents : feeCents !== null && pct !== null ? splitCommission(feeCents, pct).commissionCents : null;
   const none = 'Nicht bestimmt – keine Zahl angegeben';
   const lines: [string, string][] = [
-    ['Vergütete Einheiten', complete ? `${units?.units} ${units?.label} (${agreed ? 'aus ausdrücklich gespeicherten vergüteten Einheiten' : 'aus dem vereinbarten Zeitraum'}${!agreed && job?.tarif_type === 'fernfahrer' && assignment?.rate_type === 'daily' && hasWeekend(assignment) ? '; enthaltene Samstage/Sonntage sind als vergütete Fernverkehrs-Einsatztage angesetzt – nur so versenden, wenn vereinbart, sonst Zeitraum anpassen' : ''})` : 'Nicht eindeutig bestimmt'],
+    ['Vergütete Einheiten', complete ? `${units?.units} ${units?.label}${staffel && staffel.blocks ? `: ${staffel.breakdown}` : ''} (${agreed ? 'aus ausdrücklich gespeicherten vergüteten Einheiten' : 'aus dem vereinbarten Zeitraum'}${!agreed && job?.tarif_type === 'fernfahrer' && assignment?.rate_type === 'daily' && hasWeekend(assignment) ? '; enthaltene Samstage/Sonntage sind als vergütete Fernverkehrs-Einsatztage angesetzt – nur so versenden, wenn vereinbart, sonst Zeitraum anpassen' : ''})` : 'Nicht eindeutig bestimmt'],
     ['Stand-/Ruhetage', complete && job?.tarif_type === 'lkw_ce_woche' && (units?.units ?? 0) > 1
       ? 'Dazwischenliegende Samstage/Sonntage sind nicht im Wochensatz enthalten; kein Fahrer-Tagessatz vereinbart – ein Wochenendeinsatz ist nicht Gegenstand dieses Angebots und vorab gesondert zu vereinbaren'
       : 'Nicht gesondert vereinbart – keine zusätzlichen Tage angesetzt'],
-    ['Fahrerhonorar netto vor Provision (gesamter Auftrag)', complete ? `${formatEuro((rateCents ?? 0) / 100)} je ${units?.unit} × ${units?.units} = ${formatEuro((feeCents ?? 0) / 100)}` : none],
+    ['Fahrerhonorar netto vor Provision (gesamter Auftrag)', staffel && staffel.blocks ? staffel.formula : complete ? `${formatEuro((rateCents ?? 0) / 100)} je ${units?.unit} × ${units?.units} = ${formatEuro((feeCents ?? 0) / 100)}` : none],
     ['Vermittlungsprovision', complete ? `${pct} % = ${formatEuro((commissionCents ?? 0) / 100)} netto` : 'Nicht festgelegt – keine Zahl angegeben'],
     ['Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)', complete ? formatEuro(((feeCents ?? 0) - (commissionCents ?? 0)) / 100) : none],
     ['Antwortart', complete ? 'Verbindliche Annahme oder Ablehnung möglich' : `Nur unverbindliche Interessenbekundung – fehlend: ${missing.join('; ')}`],
