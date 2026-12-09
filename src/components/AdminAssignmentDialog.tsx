@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { loadAdminContact } from '@/lib/adminContact';
 import { commissionPctForTarif, splitCommission } from '@/lib/driverOfferCommission';
-import { buildDriverOfferView, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL } from '@/lib/driverOfferRemuneration';
+import { buildDriverOfferView, fernfahrerRegularDays, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL } from '@/lib/driverOfferRemuneration';
 import { sendAssignmentNotifications } from '@/lib/assignmentNotifications';
 import { formatEuro } from '@/lib/kostenUebersicht';
 import {
@@ -20,7 +20,7 @@ import {
   calculateCeAssignmentRemuneration,
   parseAssignmentPeriod,
   manualUnitsRequired,
-  fernfahrerMaxUnits,
+  fernfahrerAgreedDays,
   calendarDayCount,
 } from '@/lib/adminAssignmentCalculation';
 
@@ -46,6 +46,7 @@ export function AdminAssignmentDialog({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [paidCount, setPaidCount] = useState("");
+  const [deviatingDays, setDeviatingDays] = useState(false);
   const [note, setNote] = useState("");
   const [attachPdf, setAttachPdf] = useState(false);
   const [commissionPct, setCommissionPct] = useState<"20" | "25">("20");
@@ -71,6 +72,7 @@ export function AdminAssignmentDialog({
   useEffect(() => {
     if (open) {
       setPaidCount("");
+      setDeviatingDays(false);
       setStartDate("");
       setEndDate("");
       loadDrivers();
@@ -267,9 +269,13 @@ export function AdminAssignmentDialog({
   const effectiveRateValue = isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : isFernfahrerTarif ? "450" : rateValue;
   const automaticUnits = automaticPaidUnits(jobData?.tarif_type, effectiveRateType, startDate, endDate);
   const unitsManual = manualUnitsRequired(jobData?.tarif_type, effectiveRateType);
-  const effectivePaidUnits = unitsManual ? (paidCount.trim() ? Number(paidCount) : Number.NaN) : (automaticUnits ?? Number.NaN);
-  const fernfahrerMax = isFernfahrerTarif && effectiveRateType !== "hourly" ? fernfahrerMaxUnits(effectiveRateType, startDate, endDate) : null;
+  // Fernfahrer: Einsatztage automatisch aus dem gebuchten Zeitraum (Mo–Fr ohne gesetzliche Feiertage); abweichende Zahl nur mit ausdrücklicher Bestätigung.
+  const fernfahrerDays = isFernfahrerTarif ? fernfahrerAgreedDays(startDate, endDate, { active: deviatingDays, value: paidCount }) : null;
+  const effectivePaidUnits = fernfahrerDays ? fernfahrerDays.units : unitsManual ? (paidCount.trim() ? Number(paidCount) : Number.NaN) : (automaticUnits ?? Number.NaN);
   const periodCalendarDays = calendarDayCount(startDate, endDate);
+  const fernfahrerRegular = isFernfahrerTarif && startDate && endDate
+    ? fernfahrerRegularDays({ start_date: `${startDate}T00:00:00.000Z`, end_date: `${endDate}T00:00:00.000Z` })
+    : null;
   const rateCents = Number.isFinite(Number(effectiveRateValue)) && Number(effectiveRateValue) > 0
     ? Math.round(Number(effectiveRateValue) * 100)
     : null;
@@ -300,7 +306,7 @@ export function AdminAssignmentDialog({
       place: assignmentPlace?.place ?? "",
       remunerationConfirmed: true,
       placeConfirmed: assignmentPlace !== null,
-      ...(isFernfahrerTarif ? { staffel: FERNFAHRER_STAFFEL } : {}),
+      ...(isFernfahrerTarif ? { staffel: FERNFAHRER_STAFFEL, ...(fernfahrerDays?.deviating ? { tageAbweichendBestaetigt: true } : {}) } : {}),
     }),
   };
   const offerView = buildDriverOfferView(previewJob, previewAssignment);
@@ -670,7 +676,7 @@ export function AdminAssignmentDialog({
             <div className="rounded-md border border-border bg-muted/40 p-3 text-sm" data-testid="fernfahrer-tarif">
               <p className="font-medium">Gebuchter Tarif des Kunden: Fernfahrer-Pauschale</p>
               <p className="mt-1">450,00 € netto je Einsatztag · 2.121,06 € netto je 5 abrechenbare Einsatztage</p>
-              <p className="mt-1 text-xs text-muted-foreground">Der Tarif ist durch die Kundenanfrage festgelegt und hier nicht änderbar. Das Fahrerhonorar wird aus den unten eingetragenen vereinbarten abrechenbaren Einsatztagen berechnet.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Der Tarif ist durch die Kundenanfrage festgelegt und hier nicht änderbar. Die abrechenbaren Einsatztage werden unten automatisch aus dem gebuchten Zeitraum berechnet (Montag–Freitag ohne gesetzliche Feiertage).</p>
             </div>
           ) : (
           <div className="grid grid-cols-2 gap-4">
@@ -780,16 +786,38 @@ export function AdminAssignmentDialog({
             </p>
           </div>
 
+          {isFernfahrerTarif && (
+            <div className="space-y-2 rounded-md border border-border p-3 text-sm" data-testid="fernfahrer-days">
+              <p className="font-medium">Abrechenbare Einsatztage aus dem gebuchten Zeitraum</p>
+              {fernfahrerRegular ? (
+                <p>
+                  {fernfahrerRegular.calendarDays} Kalendertage, davon <strong data-testid="fernfahrer-regular-days">{fernfahrerRegular.days}</strong> reguläre Einsatztage (Montag–Freitag ohne gesetzliche Feiertage).
+                  {fernfahrerRegular.holidays.length > 0 && ` Nicht gezählt: ${fernfahrerRegular.holidays.join(", ")}.`}
+                </p>
+              ) : (
+                <p className="text-muted-foreground">Bitte Einsatzbeginn und Einsatzende wählen.</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Samstage, Sonntage und Feiertage werden nie automatisch vergütet. Berücksichtigt sind die bundesweiten gesetzlichen Feiertage; ein zusätzlicher regionaler Feiertag am Einsatzort wird nicht automatisch erkannt – bitte prüfen und gegebenenfalls unten die abweichende Zahl bestätigen.
+              </p>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={deviatingDays} onChange={(e) => { setDeviatingDays(e.target.checked); if (!e.target.checked) setPaidCount(""); }} data-testid="fernfahrer-deviating" />
+                <span>Abweichende Zahl ist ausdrücklich mit dem Auftraggeber vereinbart (z. B. zusätzlich bestellte Wochenend- oder Feiertagseinsätze, regionaler Feiertag)</span>
+              </label>
+              {deviatingDays && (
+                <div className="space-y-1">
+                  <Label htmlFor="paid-units">Ausdrücklich vereinbarte abrechenbare Einsatztage insgesamt *</Label>
+                  <Input id="paid-units" type="number" min="1" max={periodCalendarDays ?? undefined} step="1" value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
+                  <p className="text-xs text-muted-foreground">Höchstens {periodCalendarDays ?? "–"} (Kalendertage des Zeitraums). Die Bestätigung wird mit der Vereinbarung gespeichert.</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {unitsManual && (
             <div className="space-y-2">
-              <Label htmlFor="paid-units">{isFernfahrerTarif ? "Vereinbarte abrechenbare Einsatztage *" : "Vergütete Stunden *"}</Label>
-              <Input id="paid-units" type="number" min="0" step={isFernfahrerTarif ? "1" : "0.25"} value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
-              {isFernfahrerTarif && (
-                <p className="text-xs text-muted-foreground" data-testid="fernfahrer-units-hint">
-                  Bitte die tatsächlich mit dem Auftraggeber vereinbarte Anzahl eintragen.
-                  {periodCalendarDays !== null && ` Der Zeitraum umfasst ${periodCalendarDays} Kalendertage; das ist nur die unverbindliche Vorkalkulation und wird nicht als vereinbarte Einsatztage übernommen (höchstens ${fernfahrerMax ?? periodCalendarDays}).`}
-                </p>
-              )}
+              <Label htmlFor="paid-units">Vergütete Stunden *</Label>
+              <Input id="paid-units" type="number" min="0" step="0.25" value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
             </div>
           )}
 
@@ -805,7 +833,7 @@ export function AdminAssignmentDialog({
               </>
             ) : staffel ? (
               <>
-                <p><span className="text-muted-foreground">Vereinbarte abrechenbare Einsatztage:</span> <strong data-testid="paid-units-shown">{staffel.days}</strong>{staffel.blocks > 0 && ` (${staffel.breakdown})`}</p>
+                <p><span className="text-muted-foreground">{fernfahrerDays?.deviating ? "Ausdrücklich vereinbarte abrechenbare Einsatztage" : "Abrechenbare Einsatztage (Mo–Fr ohne Feiertage)"}:</span> <strong data-testid="paid-units-shown">{staffel.days}</strong>{staffel.blocks > 0 && ` (${staffel.breakdown})`}</p>
                 <p><span className="text-muted-foreground">Auftragswert netto nach gebuchtem Tarif:</span> <span data-testid="staffel-formula">{staffel.formula}</span></p>
                 <p><span className="text-muted-foreground">Vermittlungsprovision {staffel.pct} % (einmal auf den Gesamtbetrag):</span> <span data-testid="staffel-commission">− {formatEuro(staffel.commissionCents / 100)}</span></p>
                 <p className="text-base"><span className="text-muted-foreground">Gesamtes Fahrerhonorar netto für den vereinbarten Einsatz:</span> <strong data-testid="total-net">{formatEuro(staffel.driverCents / 100)}</strong></p>

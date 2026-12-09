@@ -7,8 +7,8 @@ import { fernfahrerTarifError } from './driver-offer-remuneration.ts';
 
 const place = 'TEST Musterweg 12, 38640 Goslar';
 const job = (created: string) => ({ id: 'TEST', tarif_type: 'fernfahrer', tarif_label: 'Fernfahrer-Pauschale', tarif_netto: 450, created_at: created, einsatzort: place, zeitraum: '14.12.2026 – 08.01.2027' });
-const assignment = (units: number, staffel = true) => ({ rate_type: 'daily', rate_value: 450, start_date: '2026-12-14T00:00:00.000Z', end_date: '2027-01-08T00:00:00.000Z',
-  admin_note: agreementNote('', { rate: 450, unit: 'daily', units, place, remunerationConfirmed: true, placeConfirmed: true, ...(staffel ? { staffel: 'fernfahrer_5' } : {}) }) });
+const assignment = (units: number, staffel = true, bestaetigt = units !== 18) => ({ rate_type: 'daily', rate_value: 450, start_date: '2026-12-14T00:00:00.000Z', end_date: '2027-01-08T00:00:00.000Z',
+  admin_note: agreementNote('', { rate: 450, unit: 'daily', units, place, remunerationConfirmed: true, placeConfirmed: true, ...(staffel ? { staffel: 'fernfahrer_5', ...(bestaetigt ? { tageAbweichendBestaetigt: true } : {}) } : {}) }) });
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
 const value = (lines: [string, string][], start: string) => (lines.find(([l]) => l.startsWith(start))?.[1] ?? '').replace(/\u00a0/g, ' ');
 
@@ -29,6 +29,27 @@ Deno.test('Fernfahrer 26 vereinbarte Einsatztage: Angebot und Fahrermail nennen 
     assert(box.includes('5 × 5 abrechenbare Einsatztage zum Wochenpreis + 1 zusätzlicher Einsatztag zum Tagespreis'), box);
     assertEquals(box.split('2.763,83').length - 1, 1); // Provision genau einmal ausgewiesen
   }
+});
+
+Deno.test('Goslar 14.12.2026–08.01.2027: 18 reguläre Einsatztage → 7.713,18 € / 1.928,30 € / 5.784,88 € in Angebot und Fahrermail', async () => {
+  const { fernfahrerRegularDays } = await import('./driver-offer-remuneration.ts');
+  const j = job('2026-12-09T13:34:21Z'), a = assignment(18);
+  assertEquals(fernfahrerRegularDays(a)?.days, 18); assertEquals(fernfahrerRegularDays(a)?.calendarDays, 26);
+  assertEquals(agreementErrors(j, a), []); assertEquals(fernfahrerTarifError(j, a), null);
+  const lines = createOfferSnapshot(j, a).job_lines!;
+  assertEquals(value(lines, 'Fahrerhonorar netto vor Provision'), '3 × 2.121,06 € je 5 abrechenbare Einsatztage + 3 × 450,00 € je Einsatztag = 7.713,18 €');
+  assertEquals(value(lines, 'Vermittlungsprovision'), '25 % = 1.928,30 € netto');
+  assertEquals(value(lines, 'Verbleibende Nettovergütung'), '5.784,88 €');
+  const box = text(renderDriverCompensationBox(lines, true, true));
+  assert(box.includes('5.784,88 €') && box.includes('7.713,18 €') && box.includes('− 1.928,30 €'), box);
+  assertEquals(box.split('1.928,30').length - 1, 1);
+});
+
+Deno.test('Abweichende Tage (Wochenende/Feiertag) nur mit ausdrücklicher Bestätigung', () => {
+  const j = job('2026-12-09T13:34:21Z');
+  assert(fernfahrerTarifError(j, assignment(20, true, false)));
+  assert(fernfahrerTarifError(j, assignment(26, true, false)));
+  assertEquals(fernfahrerTarifError(j, assignment(20, true, true)), null);
 });
 
 Deno.test('Fernfahrer 20 Tage = 4 × 2.121,06 €; 3 Tage = 3 × 450 €; Altauftrag 20 %', () => {

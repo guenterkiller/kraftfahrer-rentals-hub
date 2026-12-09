@@ -96,19 +96,20 @@ export const FERNFAHRER_WEEKLY_RATE = 2121.06;
 export const FERNFAHRER_WEEK_DAYS = 5;
 
 /**
- * Einheiten, die der Administrator ausdrücklich eintragen muss: Stunden immer; beim Fernfahrertarif auch
- * Einsatztage und Wochen, weil Kalendertage des Zeitraums nie automatisch vergütete Einheiten sind.
+ * Einheiten, die der Administrator ausdrücklich eintragen muss: nur Stunden. Fernfahrer-Einsatztage ergeben sich
+ * automatisch aus dem gebuchten Zeitraum (Mo–Fr ohne gesetzliche Feiertage), nie aus den Kalendertagen.
  */
 export function manualUnitsRequired(tarifType: unknown, rateType: "hourly" | "daily" | "weekly"): boolean {
   if (tarifType === "lkw_ce_woche") return false;
-  return rateType === "hourly" || tarifType === "fernfahrer";
+  return rateType === "hourly";
 }
 
-/** Höchstzahl eintragbarer Fernfahrer-Einheiten im Zeitraum: Tage = Kalendertage, Wochen = volle 5-Tage-Blöcke. */
-export function fernfahrerMaxUnits(rateType: "daily" | "weekly", startDate: string, endDate: string): number | null {
-  const days = calendarDayCount(startDate, endDate);
-  if (days === null) return null;
-  return rateType === "weekly" ? Math.floor(days / FERNFAHRER_WEEK_DAYS) : days;
+/** Fernfahrer-Einsatztage: reguläre Tage des Zeitraums, außer der Administrator bestätigt ausdrücklich eine abweichend vereinbarte Zahl. */
+export function fernfahrerAgreedDays(startDate: string, endDate: string, override: { active: boolean; value: string }): { units: number; regular: number | null; deviating: boolean } {
+  const regular = countRegularMondayFridayDays(startDate, endDate);
+  if (!override.active) return { units: regular ?? Number.NaN, regular, deviating: false };
+  const units = override.value.trim() ? Number(override.value) : Number.NaN;
+  return { units, regular, deviating: units !== regular };
 }
 
 /** Vorhandene Einheiten für die übrigen Dialogtarife; Stunden bleiben manuell erforderlich. */
@@ -124,7 +125,7 @@ export function automaticPaidUnits(
     return weeks && weeks > 0 ? weeks : null;
   }
   if (rateType !== "daily") return null;
-  if (tarifType === "fernfahrer" || tarifType === "event") return calendarDayCount(startDate, endDate);
+  if (tarifType === "event") return calendarDayCount(startDate, endDate);
   return countRegularMondayFridayDays(startDate, endDate);
 }
 

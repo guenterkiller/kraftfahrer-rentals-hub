@@ -187,10 +187,34 @@ export function usesFernfahrerStaffel(job: Data, assignment: Data): boolean {
     && (readAgreement(assignment) as Data | null)?.staffel === FERNFAHRER_STAFFEL;
 }
 
-/** Neue Zuweisungen auf Fernfahreraufträge: nur der gebuchte Tarif mit ausdrücklich vereinbarten Einsatztagen. */
+/**
+ * Reguläre abrechenbare Fernfahrer-Einsatztage des gebuchten Zeitraums: Montag–Freitag ohne bundesweite gesetzliche Feiertage.
+ * Samstage, Sonntage und Feiertage zählen nie automatisch.
+ */
+export function fernfahrerRegularDays(assignment: Data): { days: number; calendarDays: number; holidays: string[] } | null {
+  const s = day(assignment?.start_date), e = day(assignment?.end_date);
+  const calendarDays = periodDays(assignment);
+  if (!s || !e || !calendarDays) return null;
+  const wd = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+  const holidays = listSurchargeDays(s, e).filter((d: any) => d.kind === 'feiertag' && wd(d.date) >= 1 && wd(d.date) <= 5);
+  let weekdays = 0;
+  for (let t = Date.parse(s); t <= Date.parse(e); t += 86400000) { const w = new Date(t).getUTCDay(); if (w >= 1 && w <= 5) weekdays++; }
+  return { days: weekdays - holidays.length, calendarDays, holidays: holidays.map((d: any) => d.label) };
+}
+
+/**
+ * Neue Zuweisungen auf Fernfahreraufträge: nur der gebuchte Tarif; Einsatztage = reguläre Tage des Zeitraums (Mo–Fr ohne Feiertage).
+ * Eine abweichende Zahl (z. B. zusätzlich bestellte Wochenend-/Feiertagseinsätze) nur mit ausdrücklicher Bestätigung in der Vereinbarung.
+ */
 export function fernfahrerTarifError(job: Data, assignment: Data): string | null {
-  if (job?.tarif_type !== 'fernfahrer' || usesFernfahrerStaffel(job, assignment)) return null;
-  return 'Fernfahrerauftrag: Zuweisung nur nach dem gebuchten Tarif (450,00 € je Einsatztag, 2.121,06 € je 5 abrechenbare Einsatztage) mit ausdrücklich vereinbarten abrechenbaren Einsatztagen.';
+  if (job?.tarif_type !== 'fernfahrer') return null;
+  if (!usesFernfahrerStaffel(job, assignment))
+    return 'Fernfahrerauftrag: Zuweisung nur nach dem gebuchten Tarif (450,00 € je Einsatztag, 2.121,06 € je 5 abrechenbare Einsatztage) mit ausdrücklich vereinbarten abrechenbaren Einsatztagen.';
+  const agreed = readAgreement(assignment) as Data | null;
+  const regular = fernfahrerRegularDays(assignment);
+  if (regular && agreed?.units !== regular.days && agreed?.tageAbweichendBestaetigt !== true)
+    return `Fernfahrerauftrag: Der Zeitraum enthält ${regular.days} reguläre abrechenbare Einsatztage (Montag–Freitag ohne gesetzliche Feiertage). Eine abweichende Zahl, etwa zusätzliche Wochenend- oder Feiertagseinsätze, ist nur mit ausdrücklicher Bestätigung der Vereinbarung mit dem Auftraggeber möglich.`;
+  return null;
 }
 
 export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferView {

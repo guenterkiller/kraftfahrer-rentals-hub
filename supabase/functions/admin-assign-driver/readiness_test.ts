@@ -2,7 +2,7 @@
 import { assertEquals, assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { agreementNote } from '../_shared/offer-readiness.ts';
 
-for (const scenario of ['valid', 'no-staffel', 'rate-missing', 'units-missing', 'place-missing', 'place-unconfirmed', 'duplicate', 'reassignment']) {
+for (const scenario of ['valid', 'no-staffel', 'rate-missing', 'units-missing', 'place-missing', 'place-unconfirmed', 'duplicate', 'reassignment', 'weekend-unconfirmed', 'weekend-confirmed']) {
   Deno.test(`Zuteilung: ${scenario}`, async () => {
     const writes: any[] = [];
     const place = 'TEST Hafenstraße 12, Tor 3, 12345 Musterstadt';
@@ -30,12 +30,12 @@ for (const scenario of ['valid', 'no-staffel', 'rate-missing', 'units-missing', 
       const { handler } = Reflect.get(globalThis, key);
       const body = { jobId: job.id, driverId: 'TEST-DRIVER', rateType: 'daily', rateValue: scenario === 'rate-missing' ? null : 450,
         startDate: '2026-11-16T00:00:00Z', endDate: '2026-11-23T00:00:00Z',
-        note: agreementNote('TEST', { rate: 450, unit: 'daily', units: scenario === 'units-missing' ? 0 : 6, place, remunerationConfirmed: true, placeConfirmed: scenario !== 'place-unconfirmed', ...(scenario === 'no-staffel' ? {} : { staffel: 'fernfahrer_5' }) }),
+        note: agreementNote('TEST', { rate: 450, unit: 'daily', units: scenario === 'units-missing' ? 0 : scenario.startsWith('weekend') ? 8 : 6, place, remunerationConfirmed: true, placeConfirmed: scenario !== 'place-unconfirmed', ...(scenario === 'no-staffel' ? {} : { staffel: 'fernfahrer_5' }), ...(scenario === 'weekend-confirmed' ? { tageAbweichendBestaetigt: true } : {}) }),
       };
       const response = await handler(new Request('https://test.invalid', { method: 'POST', headers: { Authorization: 'Bearer TEST' }, body: JSON.stringify(body) }));
-      assertEquals(response.status, ['valid', 'reassignment'].includes(scenario) ? 200 : scenario === 'duplicate' ? 409 : 422);
+      assertEquals(response.status, ['valid', 'reassignment', 'weekend-confirmed'].includes(scenario) ? 200 : scenario === 'duplicate' ? 409 : 422);
       if (response.status !== 200) assertEquals(writes.length, 0);
-      else { assertEquals(writes[0].value.rate_value, 450); assert(writes[0].value.admin_note.includes('"units":6')); }
+      else { assertEquals(writes[0].value.rate_value, 450); assert(writes[0].value.admin_note.includes(scenario === 'weekend-confirmed' ? '"units":8' : '"units":6')); }
       assertEquals(JSON.stringify(previous), frozen);
     } finally { Reflect.deleteProperty(globalThis, key); }
   });

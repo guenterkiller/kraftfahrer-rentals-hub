@@ -110,15 +110,16 @@ import { buildDriverOfferView as ffView, fernfahrerStaffel, fernfahrerTarifError
 import { agreementNote as ffNote, agreementErrors as ffErrors } from '../offerReadiness';
 import { getDriverCompensation as ffComp } from '../driverCompensation';
 import { berechneKostenUebersicht as ffKunde, FERNFAHRER_WOCHENPREIS } from '../kostenUebersicht';
-import { manualUnitsRequired, fernfahrerMaxUnits } from '../adminAssignmentCalculation';
+import { manualUnitsRequired, fernfahrerAgreedDays, automaticPaidUnits as ffAuto } from '../adminAssignmentCalculation';
+import { fernfahrerRegularDays } from '../driverOfferRemuneration';
 import { readFileSync as ffRead } from 'node:fs';
 
 describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Einsatztage)', () => {
   const NEU = '2026-12-09T13:34:21Z', ALT = '2026-11-10T08:00:00Z';
   const job = (created = NEU) => ({ tarif_type: 'fernfahrer', created_at: created, einsatzort: 'Musterweg 12, 38640 Goslar', company: 'TEST GmbH', customer_street: 'Musterweg', customer_house_number: '12', customer_postal_code: '38640', customer_city: 'Goslar' });
-  const assignment = (units: number, staffel = true, start = '2026-12-14', end = '2027-01-08') => ({
+  const assignment = (units: number, staffel = true, start = '2026-12-14', end = '2027-01-08', bestaetigt = units !== 18) => ({
     rate_type: 'daily', rate_value: 450, start_date: `${start}T00:00:00.000Z`, end_date: `${end}T00:00:00.000Z`,
-    admin_note: ffNote('', { rate: 450, unit: 'daily', units, place: 'Musterweg 12, 38640 Goslar', remunerationConfirmed: true, placeConfirmed: true, ...(staffel ? { staffel: 'fernfahrer_5' } : {}) }),
+    admin_note: ffNote('', { rate: 450, unit: 'daily', units, place: 'Musterweg 12, 38640 Goslar', remunerationConfirmed: true, placeConfirmed: true, ...(staffel ? { staffel: 'fernfahrer_5', ...(bestaetigt ? { tageAbweichendBestaetigt: true } : {}) } : {}) }),
   });
   const line = (v: ReturnType<typeof ffView>, start: string) => v.lines.find(([l]) => l.startsWith(start))?.[1] ?? '';
 
@@ -165,8 +166,8 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
     expect(Math.round((kunde?.netto ?? 0) * 100)).toBe(fernfahrerStaffel(26, 25)!.grossCents);
   });
   it('Kalendertage werden nie ungefragt zu Einsatztagen: ohne Eintrag gesperrt, mehr als der Zeitraum gesperrt', () => {
-    expect(manualUnitsRequired('fernfahrer', 'daily')).toBe(true);
-    expect(fernfahrerMaxUnits('daily', '2026-12-14', '2027-01-08')).toBe(26);
+    expect(manualUnitsRequired('fernfahrer', 'daily')).toBe(false);
+    expect(ffAuto('fernfahrer', 'daily', '2026-12-14', '2027-01-08')).toBe(18);
     const leer = assignment(Number.NaN);
     expect([...ffErrors(job(), leer), ...ffView(job(), leer).missing].length).toBeGreaterThan(0);
     expect(ffView(job(), assignment(27)).missing.length).toBeGreaterThan(0);
@@ -184,10 +185,45 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
     expect(usesFernfahrerStaffel(job(ALT), alt)).toBe(false);
     expect(line(ffView(job(ALT), alt), 'Verbleibende Nettovergütung')).toMatch(/1\.800,00/);
   });
-  it('Dialog: gebuchter Tarif fest, ein Pflichtfeld für Einsatztage, kein Versand ohne Fahrer', () => {
+  it('Goslar 14.12.2026–08.01.2027: 26 Kalendertage, 20 Mo–Fr, ohne 25.12. und 01.01. = 18 Einsatztage automatisch', () => {
+    const r = fernfahrerRegularDays(assignment(18))!;
+    expect(r.calendarDays).toBe(26); expect(r.days).toBe(18);
+    expect(r.holidays.join(' ')).toMatch(/25\.12\.2026.*01\.01\.2027/);
+    expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: false, value: '' })).toEqual({ units: 18, regular: 18, deviating: false });
+    // eine früher eingetippte Zahl zählt ohne aktivierte Bestätigung nicht
+    expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: false, value: '26' }).units).toBe(18);
+  });
+  it('18 Einsatztage: 3 × 2.121,06 € + 3 × 450 € = 7.713,18 €; 25 % einmal = 1.928,30 €; Fahrer 5.784,88 €', () => {
+    expect(fernfahrerStaffel(18, 25)).toMatchObject({ blocks: 3, extraDays: 3, grossCents: 771318, commissionCents: 192830, driverCents: 578488 });
+    const a = assignment(18); const v = ffView(job(), a);
+    expect([...ffErrors(job(), a), ...v.missing]).toEqual([]);
+    expect(fernfahrerTarifError(job(), a)).toBeNull();
+    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('3 × 2.121,06 € je 5 abrechenbare Einsatztage + 3 × 450,00 € je Einsatztag = 7.713,18 €');
+    expect(line(v, 'Vermittlungsprovision').replace(/\u00a0/g, ' ')).toBe('25 % = 1.928,30 € netto');
+    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toBe('5.784,88 €');
+    const c = ffComp(v.lines, true)!;
+    expect(c.totalNet).toBe('5.784,88 €'); expect(c.orderNet).toBe('7.713,18 €'); expect(c.commissionAmount).toBe('1.928,30 €');
+  });
+  it('Wochenend-/Feiertagseinsätze nur mit ausdrücklicher Bestätigung: 20 oder 26 Tage ohne Bestätigung gesperrt, mit Bestätigung zulässig', () => {
+    expect(fernfahrerTarifError(job(), assignment(20, true, '2026-12-14', '2027-01-08', false))).toMatch(/18 reguläre abrechenbare Einsatztage/);
+    expect(fernfahrerTarifError(job(), assignment(26, true, '2026-12-14', '2027-01-08', false))).toMatch(/ausdrücklicher Bestätigung/);
+    expect(fernfahrerTarifError(job(), assignment(20, true, '2026-12-14', '2027-01-08', true))).toBeNull();
+    expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: true, value: '20' })).toEqual({ units: 20, regular: 18, deviating: true });
+    expect(Number.isNaN(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: true, value: '' }).units)).toBe(true);
+    // mehr als die Kalendertage bleibt auch mit Bestätigung gesperrt
+    expect(ffView(job(), assignment(27)).missing.length).toBeGreaterThan(0);
+  });
+  it('Regelwoche ohne Feiertag: Mo–Fr = 5 Tage; über ein Wochenende Fr–Mo = 2 Tage', () => {
+    expect(ffAuto('fernfahrer', 'daily', '2026-11-16', '2026-11-20')).toBe(5);
+    expect(ffAuto('fernfahrer', 'daily', '2026-11-20', '2026-11-23')).toBe(2);
+    expect(ffAuto('event', 'daily', '2026-11-20', '2026-11-23')).toBe(4);
+  });
+  it('Dialog: gebuchter Tarif fest, Einsatztage automatisch, Abweichung nur mit Bestätigung, kein Versand ohne Fahrer', () => {
     const src = ffRead('src/components/AdminAssignmentDialog.tsx', 'utf8');
     expect(src).toContain('Gebuchter Tarif des Kunden: Fernfahrer-Pauschale');
-    expect(src).toContain('Vereinbarte abrechenbare Einsatztage *');
+    expect(src).not.toContain('Vereinbarte abrechenbare Einsatztage *');
+    expect(src).toContain('Abrechenbare Einsatztage aus dem gebuchten Zeitraum');
+    expect(src).toContain('data-testid="fernfahrer-deviating"');
     expect(src).not.toContain('weekly_2121');
     expect(src).toMatch(/disabled=\{isAssigning \|\| !selectedDriverId \|\| offerErrors\.length > 0/);
   });
