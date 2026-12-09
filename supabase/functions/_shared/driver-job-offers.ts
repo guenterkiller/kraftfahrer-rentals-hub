@@ -69,6 +69,10 @@ export function interestRemuneration(job: Any): InterestRemuneration {
   if (reasons.length > 0 || pct === null) return { ok: false, reasons };
 
   const serviceCents = Math.round(costs.netto * 100);
+  // Fernfahrerpauschale: Provision einmal kaufmännisch gerundet, Fahrer erhält den Rest – identisch mit dem verbindlichen Angebot (fernfahrerStaffel).
+  const share = (grossCents: number, rate: number) => job?.tarif_type === "fernfahrer"
+    ? grossCents - Math.round(grossCents * rate / 100)
+    : splitCommission(grossCents, rate).driverCents;
   const positionPct: number[] = positions.map((p: Any) =>
     commissionPctForTarif(job?.tarif_type, positionUnitPrice(p.label) ?? job?.tarif_netto, job?.created_at) ?? pct);
   const grossByPct = new Map<number, number>();
@@ -78,16 +82,16 @@ export function interestRemuneration(job: Any): InterestRemuneration {
     return { ok: false, reasons: ["job_requests.kosten_uebersicht: Positionssumme weicht centgenau vom Nettowert ab – Fahreranteil nicht eindeutig"] };
   }
   const driverNetCents = rates.length === 1
-    ? splitCommission(serviceCents, rates[0]).driverCents
-    : rates.reduce((sum, rate) => sum + splitCommission(grossByPct.get(rate) ?? 0, rate).driverCents, 0);
+    ? share(serviceCents, rates[0])
+    : rates.reduce((sum, rate) => sum + share(grossByPct.get(rate) ?? 0, rate), 0);
   const commissionCents = serviceCents - driverNetCents;
   const net = (cents: number) => formatEuro(cents / 100);
   const billing = positions.map((p: Any, i: number) =>
-    `${driverPositionLabel(p.label)}: ${net(splitCommission(Math.round(p.betrag * 100), positionPct[i]).driverCents)} netto`);
+    `${driverPositionLabel(p.label)}: ${net(share(Math.round(p.betrag * 100), positionPct[i]))} netto`);
   const rate = Number(job?.tarif_netto);
   if (Number.isFinite(rate) && rate > 0 && String(job?.tarif_unit ?? "").trim()) {
     const rateCents = Math.round(rate * 100);
-    billing.push(`Grundsatz: ${net(splitCommission(rateCents, pct).driverCents)} netto ${String(job.tarif_unit).trim()}`);
+    billing.push(`Grundsatz: ${net(share(rateCents, pct))} netto ${String(job.tarif_unit).trim()}`);
   }
   const lines: [string, string][] = [
     ["Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)", net(driverNetCents)],

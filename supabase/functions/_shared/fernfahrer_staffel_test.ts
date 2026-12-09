@@ -21,6 +21,7 @@ Deno.test('Fernfahrer 26 vereinbarte Einsatztage: Angebot und Fahrermail nennen 
   const lines = snap.job_lines!;
   assertEquals(value(lines, 'Fahrerhonorar netto vor Provision'), '5 × 2.121,06 € je 5 abrechenbare Einsatztage + 1 × 450,00 € je Einsatztag = 11.055,30 €');
   assertEquals(value(lines, 'Vermittlungsprovision'), '25 % = 2.763,83 € netto');
+  assertEquals(value(lines, 'Vereinbarter Satz netto'), '450,00 € je Einsatztag; 2.121,06 € je 5 abrechenbare Einsatztage (gebuchte Fernfahrer-Pauschale)');
   assertEquals(value(lines, 'Verbleibende Nettovergütung'), '8.291,47 €');
   for (const bindingMail of [false, true]) {
     const box = text(renderDriverCompensationBox(lines, true, bindingMail));
@@ -43,4 +44,13 @@ Deno.test('Ohne Staffelkennzeichen: neue Zuweisung abgelehnt, gespeicherte älte
   const j = job('2026-11-10T08:00:00Z'), a = assignment(5, false);
   assert(fernfahrerTarifError(j, a));
   assertEquals(value(createOfferSnapshot(j, a).job_lines!, 'Verbleibende Nettovergütung'), '1.800,00 €');
+});
+
+Deno.test('Erstes unverbindliches Angebot und verbindliches Angebot nennen für dieselben 26 Tage denselben Fahrerbetrag', async () => {
+  const { interestRemuneration } = await import('./driver-job-offers.ts');
+  const pay = interestRemuneration({ tarif_type: 'fernfahrer', tarif_netto: 450, tarif_unit: 'je Einsatztag', created_at: '2026-12-09T13:34:21Z', besonderheiten: 'Wochenendarbeit',
+    kosten_uebersicht: { netto: 11055.30, positionen: [{ label: '5 Wochen (je 5 abrechenbare Einsatztage) × 2.121,06 €', betrag: 10605.30 }, { label: '1 Einsatztag × 450,00 €', betrag: 450 }] } });
+  assert(pay.ok, JSON.stringify(pay));
+  assertEquals(value(pay.lines, 'Verbleibende Nettovergütung'), '8.291,47 €');
+  assert(value(pay.lines, 'Vergütete Einheiten').includes('7.953,97 €') && value(pay.lines, 'Vergütete Einheiten').includes('337,50 €'), value(pay.lines, 'Vergütete Einheiten'));
 });
