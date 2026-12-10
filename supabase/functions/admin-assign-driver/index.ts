@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { agreementErrors } from '../_shared/offer-readiness.ts';
-import { buildDriverOfferView, commissionPctForTarif, fernfahrerTarifError } from '../_shared/driver-offer-remuneration.ts';
+import { buildDriverOfferView, buchungTarifError, commissionPctForTarif, fernfahrerTarifError, gebuchteVerguetung, usesKundenbuchung } from '../_shared/driver-offer-remuneration.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
     }
 
     const candidate = { rate_type: rateType, rate_value: rateValue, start_date: startDate, end_date: endDate, admin_note: note };
-    const tarifIssue = fernfahrerTarifError(job, candidate);
+    const tarifIssue = fernfahrerTarifError(job, candidate) ?? buchungTarifError(job, candidate);
     const issues = [...new Set([...(tarifIssue ? [tarifIssue] : []), ...agreementErrors(job, candidate), ...buildDriverOfferView(job, candidate).missing])];
     if (issues.length) return new Response(JSON.stringify({ error: 'Versand gesperrt: ' + issues.join(' '), missing: issues }), {
       status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
         rate_type: rateType,
         rate_value: rateValue,
         // Provision automatisch: Tarifpreis je Einheit ab 450,00 € netto 25 %, darunter 20 %; Sondertarife 25 %; Altaufträge unverändert; sonst Adminauswahl.
-        commission_pct: commissionPctForTarif((job as { tarif_type?: string } | null)?.tarif_type, rateValue, (job as { created_at?: string } | null)?.created_at) ?? (Number(commissionPct) === 25 ? 25 : 20),
+        commission_pct: (usesKundenbuchung(job, candidate) ? gebuchteVerguetung(job, candidate)?.pct : null) ?? commissionPctForTarif((job as { tarif_type?: string } | null)?.tarif_type, rateValue, (job as { created_at?: string } | null)?.created_at) ?? (Number(commissionPct) === 25 ? 25 : 20),
         start_date: startDate || null,
         end_date: endDate || null,
         times_entered: timesEnteredFlag,

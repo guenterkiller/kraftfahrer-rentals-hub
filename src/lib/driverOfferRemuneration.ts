@@ -1,7 +1,7 @@
 // Spiegel von supabase/functions/_shared/driver-offer-remuneration.ts (Gleichheit getestet). Nur Verwaltungsvorschau, nie Kundenpfade.
 // Private driver offers only (offer snapshot v3). Never import into customer mail/booking paths.
 // Fahrerhonorar = auftragsbezogener Fahrersatz × vergütete Einheiten; nie aus dem Kundenpreis abgeleitet.
-import { formatEuro } from './kostenUebersicht';
+import { formatEuro, berechneKostenUebersicht } from './kostenUebersicht';
 import { listSurchargeDays } from './germanHolidays';
 
 import { readAgreement } from './offerReadiness';
@@ -101,6 +101,7 @@ export function paidUnits(job: Data, assignment: Data): { units: number; label: 
   const days = periodDays(assignment);
   if (!days) return null;
   const agreed = readAgreement(assignment);
+  if (usesKundenbuchung(job, assignment)) return { units: agreed!.units, label: 'vom Auftraggeber im Buchungskalender gebuchte Einsatztage', unit: 'Einsatztag' };
   if (agreed) {
     if (!Number.isFinite(agreed.units) || agreed.units <= 0) return null;
     if (assignment.rate_type === 'daily') {
@@ -215,6 +216,76 @@ export function gebuchteEinsatztage(job: Data, assignment: Data): string[] | nul
   return [...new Set(tage.filter((t: unknown): t is string => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) && t >= s && t <= e))];
 }
 
+/** Kennzeichen in der gespeicherten Vereinbarung: Vergütung nach den vom Auftraggeber im Buchungskalender gewählten Einsatztagen. */
+export const BUCHUNG_STAFFEL = 'kundenbuchung';
+/** Tagessatz der Zuweisung je Tarif, wenn nach der Kundenbuchung vergütet wird (CE-Woche: Tagesanteil des Wochenpreises). */
+export const BUCHUNG_TAGESSATZ: Record<string, number> = { lkw_ce: 349, lkw_ce_woche: CE_WEEK_DAY_RATE, baumaschine: 489 };
+
+export type GebuchteVerguetung = { tage: string[]; positionen: { label: string; betrag: number }[]; grossCents: number; pct: 20 | 25; commissionCents: number; driverCents: number; formula: string };
+
+const positionPreis = (label: unknown): number | null => {
+  const m = String(label ?? '').match(/([\d.]+,\d{2})\s?€/);
+  return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : null;
+};
+
+/**
+ * Fahrleistung nach der Kundenbuchung (nur neue Buchungen mit gespeicherter Tagesauswahl; CE-Tag, CE-Woche, Baumaschine):
+ * Auftragswert = Kundentarif für genau die gebuchten Einsatztage im Zuweisungszeitraum, einschließlich der Zuschläge für
+ * einzeln gebuchte Samstage (25 %), Sonntage und Feiertage (50 %; Feiertag am Samstag nur Feiertagszuschlag).
+ * Deckt die Zuweisung alle gebuchten Tage ab, gelten die gespeicherten Positionen der Kundenkalkulation unverändert;
+ * bei einem Teilzeitraum werden die Positionen für die darin gebuchten Tage nach demselben Tarif gebildet.
+ * Provision einmal mit einem Satz: der Wochensatz-Anteil (ab 450,00 € je Einheit) gilt nur, wenn ausschließlich volle Wochen
+ * vergütet werden, sonst der Satz der Tagespositionen (wie bisher bei CE-Restzeiträumen). null = keine Buchungsgrundlage.
+ */
+export function gebuchteVerguetung(job: Data, assignment: Data): GebuchteVerguetung | null {
+  const tarif = String(job?.tarif_type ?? '');
+  if (!(tarif in BUCHUNG_TAGESSATZ) || job?.tarif_needs_review) return null;
+  const tage = gebuchteEinsatztage(job, assignment);
+  const s = day(assignment?.start_date), e = day(assignment?.end_date);
+  if (!tage || tage.length === 0 || !s || !e) return null;
+  const costs = (job as any)?.kosten_uebersicht;
+  const alle = new Set((costs?.basis?.tage as unknown[]).map(String));
+  const stored = Array.isArray(costs?.positionen) ? costs.positionen : [];
+  const storedOk = tage.length === alle.size && stored.length > 0
+    && stored.every((p: any) => typeof p?.label === 'string' && typeof p?.betrag === 'number' && Number.isFinite(p.betrag))
+    && Math.round(stored.reduce((sum: number, p: any) => sum + p.betrag * 100, 0)) === Math.round(Number(costs?.netto) * 100);
+  const positionen: { label: string; betrag: number }[] = storedOk
+    ? stored.map((p: any) => ({ label: p.label, betrag: p.betrag }))
+    : berechneKostenUebersicht(tarif, s, e, { einsatztage: tage, bundesland: costs?.basis?.bundesland ?? null })?.positionen ?? [];
+  if (positionen.length === 0) return null;
+  const saetze = positionen.map((p) => commissionPctForTarif(tarif, positionPreis(p.label) ?? BUCHUNG_TAGESSATZ[tarif], job?.created_at));
+  if (saetze.some((x) => x === null)) return null;
+  const pct = (saetze.includes(20) ? 20 : 25) as 20 | 25;
+  const grossCents = positionen.reduce((sum, p) => sum + Math.round(p.betrag * 100), 0);
+  const { driverCents, commissionCents } = splitCommission(grossCents, pct);
+  return { tage, positionen, grossCents, pct, commissionCents, driverCents,
+    formula: `${positionen.map((p) => p.label).join(' + ')} = ${formatEuro(grossCents / 100)}` };
+}
+
+/** Vergütung nach Kundenbuchung gilt nur mit dem Tarif-Tagessatz und ausdrücklich gekennzeichneter Vereinbarung über genau die gebuchten Tage. */
+export function usesKundenbuchung(job: Data, assignment: Data): boolean {
+  const tarif = String(job?.tarif_type ?? '');
+  const agreed = readAgreement(assignment) as Data | null;
+  if (agreed?.staffel !== BUCHUNG_STAFFEL || assignment?.rate_type !== 'daily' || Number(assignment?.rate_value) !== BUCHUNG_TAGESSATZ[tarif]) return false;
+  return agreed.units === gebuchteVerguetung(job, assignment)?.tage.length;
+}
+
+/**
+ * Neue Zuweisungen auf Buchungen mit Tagesauswahl (CE-Tag, CE-Woche, Baumaschine): Standardtarif nur nach den gebuchten Einsatztagen.
+ * Individuell vereinbarte Sätze (anderer Satz oder Stunden) bleiben unverändert möglich; Bestandsaufträge ohne Tagesauswahl sind nicht betroffen.
+ */
+export function buchungTarifError(job: Data, assignment: Data): string | null {
+  const tarif = String(job?.tarif_type ?? '');
+  if (!(tarif in BUCHUNG_TAGESSATZ) || !Array.isArray((job as any)?.kosten_uebersicht?.basis?.tage) || (job as any).kosten_uebersicht.basis.tage.length === 0) return null;
+  const rate = Number(assignment?.rate_value);
+  const standard = (assignment?.rate_type === 'daily' && (rate === BUCHUNG_TAGESSATZ[tarif] || (tarif === 'lkw_ce_woche' && rate === 349)))
+    || (assignment?.rate_type === 'weekly' && tarif === 'lkw_ce_woche' && rate === 1645);
+  if (!standard || usesKundenbuchung(job, assignment)) return null;
+  const tage = gebuchteEinsatztage(job, assignment);
+  if (!tage || tage.length === 0) return 'Im Zuweisungszeitraum liegt kein vom Auftraggeber im Buchungskalender gebuchter Einsatztag.';
+  return `Der Auftraggeber hat im Zeitraum ${tage.length} ${tage.length === 1 ? 'Einsatztag' : 'Einsatztage'} im Buchungskalender gebucht. Die Zuweisung zum Tarif ist nur für genau diese Tage möglich.`;
+}
+
 /**
  * Reguläre abrechenbare Fernfahrer-Einsatztage des gebuchten Zeitraums: bei neuen Buchungen die vom Kunden gewählten Tage, sonst Montag–Freitag ohne bundesweite gesetzliche Feiertage.
  * Samstage, Sonntage und Feiertage zählen nie automatisch.
@@ -252,7 +323,8 @@ export function fernfahrerTarifError(job: Data, assignment: Data): string | null
 export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferView {
   const rate = Number(assignment?.rate_value);
   const rateCents = Number.isFinite(rate) && rate > 0 ? Math.round(rate * 100) : null;
-  const pct = commissionPctForTarif(job?.tarif_type, assignment?.rate_value, job?.created_at);
+  const buchung = usesKundenbuchung(job, assignment) ? gebuchteVerguetung(job, assignment) : null;
+  const pct = buchung ? buchung.pct : commissionPctForTarif(job?.tarif_type, assignment?.rate_value, job?.created_at);
   const units = paidUnits(job, assignment);
   const agreed = readAgreement(assignment);
   const missing: string[] = [];
@@ -267,15 +339,15 @@ export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferVi
 
   const complete = missing.length === 0 && rateCents !== null && units !== null && pct !== null;
   const staffel = complete && usesFernfahrerStaffel(job, assignment) ? fernfahrerStaffel(units?.units, pct, fernfahrerBlockCents(job)) : null;
-  const feeCents = staffel ? staffel.grossCents : complete && rateCents !== null && units ? Math.round(rateCents * units.units) : null;
-  const commissionCents = staffel ? staffel.commissionCents : feeCents !== null && pct !== null ? splitCommission(feeCents, pct).commissionCents : null;
+  const feeCents = buchung && complete ? buchung.grossCents : staffel ? staffel.grossCents : complete && rateCents !== null && units ? Math.round(rateCents * units.units) : null;
+  const commissionCents = buchung && complete ? buchung.commissionCents : staffel ? staffel.commissionCents : feeCents !== null && pct !== null ? splitCommission(feeCents, pct).commissionCents : null;
   const none = 'Nicht bestimmt – keine Zahl angegeben';
   const lines: [string, string][] = [
-    ['Vergütete Einheiten', complete ? `${units?.units} ${units?.label}${staffel && staffel.blocks ? `: ${staffel.breakdown}` : ''} (${agreed ? 'aus ausdrücklich gespeicherten vergüteten Einheiten' : 'aus dem vereinbarten Zeitraum'}${!agreed && job?.tarif_type === 'fernfahrer' && assignment?.rate_type === 'daily' && hasWeekend(assignment) ? '; enthaltene Samstage/Sonntage sind als vergütete Fernverkehrs-Einsatztage angesetzt – nur so versenden, wenn vereinbart, sonst Zeitraum anpassen' : ''})` : 'Nicht eindeutig bestimmt'],
-    ['Stand-/Ruhetage', complete && job?.tarif_type === 'lkw_ce_woche' && (units?.units ?? 0) > 1
+    ['Vergütete Einheiten', complete && buchung ? `${units?.units} ${units?.label}: ${buchung.tage.map((t) => `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}`).join(', ')} (aus der Tagesauswahl der Kundenbuchung)` : complete ? `${units?.units} ${units?.label}${staffel && staffel.blocks ? `: ${staffel.breakdown}` : ''} (${agreed ? 'aus ausdrücklich gespeicherten vergüteten Einheiten' : 'aus dem vereinbarten Zeitraum'}${!agreed && job?.tarif_type === 'fernfahrer' && assignment?.rate_type === 'daily' && hasWeekend(assignment) ? '; enthaltene Samstage/Sonntage sind als vergütete Fernverkehrs-Einsatztage angesetzt – nur so versenden, wenn vereinbart, sonst Zeitraum anpassen' : ''})` : 'Nicht eindeutig bestimmt'],
+    ['Stand-/Ruhetage', complete && buchung ? 'Nicht gebuchte Tage im Zeitraum sind keine Einsatztage und nicht vergütet angesetzt' : complete && job?.tarif_type === 'lkw_ce_woche' && (units?.units ?? 0) > 1
       ? 'Dazwischenliegende Samstage/Sonntage sind nicht im Wochensatz enthalten; kein Fahrer-Tagessatz vereinbart – ein Wochenendeinsatz ist nicht Gegenstand dieses Angebots und vorab gesondert zu vereinbaren'
       : 'Nicht gesondert vereinbart – keine zusätzlichen Tage angesetzt'],
-    ['Fahrerhonorar netto vor Provision (gesamter Auftrag)', staffel && staffel.blocks ? staffel.formula : complete ? `${formatEuro((rateCents ?? 0) / 100)} je ${units?.unit} × ${units?.units} = ${formatEuro((feeCents ?? 0) / 100)}` : none],
+    ['Fahrerhonorar netto vor Provision (gesamter Auftrag)', complete && buchung ? buchung.formula : staffel && staffel.blocks ? staffel.formula : complete ? `${formatEuro((rateCents ?? 0) / 100)} je ${units?.unit} × ${units?.units} = ${formatEuro((feeCents ?? 0) / 100)}` : none],
     ['Vermittlungsprovision', complete ? `${pct} % = ${formatEuro((commissionCents ?? 0) / 100)} netto` : 'Nicht festgelegt – keine Zahl angegeben'],
     ['Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)', complete ? formatEuro(((feeCents ?? 0) - (commissionCents ?? 0)) / 100) : none],
     ['Antwortart', complete ? 'Verbindliche Annahme oder Ablehnung möglich' : `Nur unverbindliche Interessenbekundung – fehlend: ${missing.join('; ')}`],

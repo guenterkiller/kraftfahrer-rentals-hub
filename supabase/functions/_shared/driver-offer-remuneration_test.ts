@@ -101,3 +101,27 @@ Deno.test('Altauftrag vom 02.12.2026 01:14 UTC (vor Stichtag): Fernfahrer bleibt
   assertEquals(val(v.lines, 'Vermittlungsprovision'), '20 % = 450,00 € netto');
   assertEquals(val(v.lines, 'Verbleibende Nettovergütung'), '1.800,00 €');
 });
+
+Deno.test('Neue Buchung mit Tagesauswahl: Angebotskopie und verbindliche Fahrermail nach gebuchten Tagen inkl. Zuschlag; Netto genau einmal, kein Kundenpreis', async () => {
+  const { berechneKostenUebersicht, standardEinsatztage } = await import('./kosten-uebersicht.ts');
+  const { agreementNote } = await import('./offer-readiness.ts');
+  const { createOfferSnapshot } = await import('./binding-offer.ts');
+  const { renderDriverCompensationBox } = await import('./short-offer.ts');
+  const { BUCHUNG_STAFFEL, buchungTarifError } = await import('./driver-offer-remuneration.ts');
+  const tage = [...standardEinsatztage('2026-12-14', '2026-12-18', 'NI'), '2026-12-19'];
+  const job = { tarif_type: 'lkw_ce_woche', einsatzort: 'Teststraße 1, 38640 Goslar', created_at: '2026-12-11T08:00:00Z', zeitraum: '14.12.2026 – 19.12.2026',
+    kosten_uebersicht: berechneKostenUebersicht('lkw_ce_woche', '2026-12-14', '2026-12-19', { bundesland: 'NI', einsatztage: tage }) };
+  const assignment = { rate_type: 'daily', rate_value: 329, start_date: '2026-12-14T00:00:00.000Z', end_date: '2026-12-19T00:00:00.000Z',
+    admin_note: agreementNote('', { rate: 329, unit: 'daily', units: 6, place: '', remunerationConfirmed: true, placeConfirmed: false, staffel: BUCHUNG_STAFFEL }) };
+  if (buchungTarifError(job, assignment) !== null) throw new Error('Zuweisung nach Buchung muss zulässig sein');
+  const snap = createOfferSnapshot(job, assignment);
+  const value = (start: string) => snap.job_lines!.find(([l]) => l.startsWith(start))?.[1];
+  if (snap.binding_allowed !== true || snap.commission_pct !== 20) throw new Error(`Angebot: ${snap.binding_allowed} / ${snap.commission_pct}`);
+  if (value('Verbleibende Nettovergütung') !== '1.665,00 €') throw new Error(`Netto: ${value('Verbleibende Nettovergütung')}`);
+  if (value('Vermittlungsprovision') !== '20 % = 416,25 € netto') throw new Error(`Provision: ${value('Vermittlungsprovision')}`);
+  if (/329,00/.test(value('Vereinbarter Satz netto') ?? '')) throw new Error('Tagesanteil darf nicht als Satz erscheinen');
+  const mail = renderDriverCompensationBox(snap.job_lines!, true, true);
+  if (mail.split('1.665,00').length !== 2) throw new Error('Netto muss genau einmal in der Fahrermail stehen');
+  for (const verboten of ['2.081,25', '1.645,00', '416,25', '20 %', 'Vermittlungsprovision']) if (mail.includes(verboten)) throw new Error(`Fahrermail enthält ${verboten}`);
+  if (!mail.includes('6 vom Auftraggeber im Buchungskalender gebuchte Einsatztage') || !mail.includes('19.12.2026')) throw new Error('Gebuchte Tage fehlen in der Fahrermail');
+});

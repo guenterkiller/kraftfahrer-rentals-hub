@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { loadAdminContact } from '@/lib/adminContact';
 import { commissionPctForTarif, splitCommission } from '@/lib/driverOfferCommission';
-import { buildDriverOfferView, fernfahrerBlockCents, fernfahrerRegularDays, gebuchteEinsatztage, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL } from '@/lib/driverOfferRemuneration';
+import { buildDriverOfferView, fernfahrerBlockCents, fernfahrerRegularDays, gebuchteEinsatztage, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL, gebuchteVerguetung, buchungTarifError, BUCHUNG_STAFFEL, BUCHUNG_TAGESSATZ } from '@/lib/driverOfferRemuneration';
 import { sendAssignmentNotifications } from '@/lib/assignmentNotifications';
 import { formatEuro } from '@/lib/kostenUebersicht';
 import {
@@ -262,11 +262,17 @@ export function AdminAssignmentDialog({
   };
 
   const isCeWeeklyTarif = jobData?.tarif_type === "lkw_ce_woche";
-  const ceCalculation = isCeWeeklyTarif ? calculateCeAssignmentRemuneration(startDate, endDate, jobData?.created_at) : null;
+  // Neue Buchungen mit Tagesauswahl (CE-Tag, CE-Woche, Baumaschine): Kundentarif für genau die gebuchten Tage inkl. Zuschlägen; individueller Satz bleibt möglich.
+  const buchungTagessatz = BUCHUNG_TAGESSATZ[String(jobData?.tarif_type ?? "")];
+  const buchungKandidat = startDate && endDate
+    ? gebuchteVerguetung(jobData, { start_date: `${startDate}T00:00:00.000Z`, end_date: `${endDate}T00:00:00.000Z` })
+    : null;
+  const buchung = buchungKandidat && (isCeWeeklyTarif || (rateType === "daily" && Number(rateValue) === buchungTagessatz)) ? buchungKandidat : null;
+  const ceCalculation = isCeWeeklyTarif && !buchung ? calculateCeAssignmentRemuneration(startDate, endDate, jobData?.created_at) : null;
   const isFernfahrerTarif = jobData?.tarif_type === "fernfahrer";
   // Fernfahrerauftrag: allein der gebuchte Tarif (450 € je Einsatztag, Staffel je 5 Einsatztage); keine freie Einheit, kein freier Satz.
-  const effectiveRateType = isCeWeeklyTarif ? (ceCalculation?.rateType ?? "weekly") : isFernfahrerTarif ? "daily" : rateType;
-  const effectiveRateValue = isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : isFernfahrerTarif ? "450" : rateValue;
+  const effectiveRateType = buchung ? "daily" : isCeWeeklyTarif ? (ceCalculation?.rateType ?? "weekly") : isFernfahrerTarif ? "daily" : rateType;
+  const effectiveRateValue = buchung ? String(buchungTagessatz) : isCeWeeklyTarif ? (ceCalculation ? String(ceCalculation.rateValue) : "") : isFernfahrerTarif ? "450" : rateValue;
   // Neue Buchungen: die vom Kunden im Buchungskalender gewählten Tage sind maßgeblich (Bestandsaufträge: null).
   const bookedDays = startDate && endDate
     ? gebuchteEinsatztage(jobData, { start_date: `${startDate}T00:00:00.000Z`, end_date: `${endDate}T00:00:00.000Z` })?.length ?? null
@@ -275,7 +281,7 @@ export function AdminAssignmentDialog({
   const unitsManual = manualUnitsRequired(jobData?.tarif_type, effectiveRateType);
   // Fernfahrer: Einsatztage automatisch aus dem gebuchten Zeitraum (Mo–Fr ohne gesetzliche Feiertage); abweichende Zahl nur mit ausdrücklicher Bestätigung.
   const fernfahrerDays = isFernfahrerTarif ? fernfahrerAgreedDays(startDate, endDate, { active: deviatingDays, value: paidCount }, bookedDays) : null;
-  const effectivePaidUnits = fernfahrerDays ? fernfahrerDays.units : unitsManual ? (paidCount.trim() ? Number(paidCount) : Number.NaN) : (automaticUnits ?? Number.NaN);
+  const effectivePaidUnits = buchung ? buchung.tage.length : fernfahrerDays ? fernfahrerDays.units : unitsManual ? (paidCount.trim() ? Number(paidCount) : Number.NaN) : (automaticUnits ?? Number.NaN);
   const periodCalendarDays = calendarDayCount(startDate, endDate);
   const fernfahrerRegular = isFernfahrerTarif && startDate && endDate
     ? fernfahrerRegularDays({ start_date: `${startDate}T00:00:00.000Z`, end_date: `${endDate}T00:00:00.000Z` }, jobData)
@@ -287,10 +293,10 @@ export function AdminAssignmentDialog({
     ? Math.round(rateCents * effectivePaidUnits)
     : null;
   // Satz automatisch je Tarifposition (ab 450,00 € netto je Einheit 25 %, darunter 20 %; Altaufträge unverändert); serverseitig ebenso erzwungen.
-  const autoCommissionPct = commissionPctForTarif(jobData?.tarif_type, effectiveRateValue, jobData?.created_at);
+  const autoCommissionPct = buchung ? buchung.pct : commissionPctForTarif(jobData?.tarif_type, effectiveRateValue, jobData?.created_at);
   const selectedCommissionPct = autoCommissionPct ?? Number(commissionPct);
   const staffel = isFernfahrerTarif ? fernfahrerStaffel(effectivePaidUnits, selectedCommissionPct, fernfahrerBlockCents(jobData)) : null;
-  const totalNetCents = staffel ? staffel.driverCents : grossCents !== null ? splitCommission(grossCents, selectedCommissionPct).driverCents : null;
+  const totalNetCents = buchung ? buchung.driverCents : staffel ? staffel.driverCents : grossCents !== null ? splitCommission(grossCents, selectedCommissionPct).driverCents : null;
   const unitNetCents = rateCents !== null ? splitCommission(rateCents, selectedCommissionPct).driverCents : null;
 
   const previewJob = {
@@ -310,11 +316,12 @@ export function AdminAssignmentDialog({
       place: assignmentPlace?.place ?? "",
       remunerationConfirmed: true,
       placeConfirmed: assignmentPlace !== null,
+      ...(buchung ? { staffel: BUCHUNG_STAFFEL } : {}),
       ...(isFernfahrerTarif ? { staffel: FERNFAHRER_STAFFEL, ...(fernfahrerDays?.deviating ? { tageAbweichendBestaetigt: true } : {}) } : {}),
     }),
   };
   const offerView = buildDriverOfferView(previewJob, previewAssignment);
-  const tarifError = fernfahrerTarifError(previewJob, previewAssignment);
+  const tarifError = fernfahrerTarifError(previewJob, previewAssignment) ?? buchungTarifError(previewJob, previewAssignment);
   const offerErrors = [...new Set([...(tarifError ? [tarifError] : []), ...agreementErrors(previewJob, previewAssignment), ...offerView.missing])];
   const visibleOfferErrors = ceCalculation
     ? offerErrors.filter((issue) => issue !== 'Vergütete Einheiten (Tage/Wochen/Stunden) nicht eindeutig bestimmbar')
@@ -827,7 +834,15 @@ export function AdminAssignmentDialog({
 
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm space-y-2" aria-live="polite" data-testid="driver-net-preview">
             <p className="font-semibold">Fahrer-Nettovergütung nach einmaligem Provisionsabzug</p>
-            {ceCalculation ? (
+            {buchung ? (
+              <div data-testid="buchung-verguetung" className="space-y-2">
+                <p><span className="text-muted-foreground">Vom Auftraggeber im Buchungskalender gebuchte Einsatztage:</span> <strong data-testid="paid-units-shown">{buchung.tage.length}</strong></p>
+                <ul className="list-disc pl-5">{buchung.positionen.map((p) => <li key={p.label}>{p.label}: {formatEuro(p.betrag)}</li>)}</ul>
+                <p><span className="text-muted-foreground">Auftragswert netto nach gebuchtem Tarif:</span> {formatEuro(buchung.grossCents / 100)}</p>
+                <p><span className="text-muted-foreground">Vermittlungsprovision {buchung.pct} % (einmal auf den Gesamtbetrag):</span> − {formatEuro(buchung.commissionCents / 100)}</p>
+                <p className="text-base"><span className="text-muted-foreground">Gesamtes Fahrerhonorar netto für die gebuchten Einsatztage:</span> <strong data-testid="total-net">{formatEuro(buchung.driverCents / 100)}</strong></p>
+              </div>
+            ) : ceCalculation ? (
               <>
                 <p><span className="text-muted-foreground">Reguläre Mo–Fr-Einsatztage:</span> <strong data-testid="regular-days">{ceCalculation.regularDays}</strong></p>
                 <p><span className="text-muted-foreground">Fahrer-Netto je volle Mo–Fr-Woche:</span> <strong data-testid="weekly-net">{formatEuro(ceCalculation.weeklyNetCents / 100)}</strong></p>
@@ -852,7 +867,7 @@ export function AdminAssignmentDialog({
             ) : (
               <p className="text-muted-foreground">Bitte Fahrer, Tarif und gültigen Einsatzzeitraum auswählen.</p>
             )}
-            <p className="text-xs text-muted-foreground">Ohne zusätzliche gesondert vereinbarte Zuschläge. Mit dem Zuweisen bestätigen Sie die ausgewiesene Vergütungsgrundlage, Einheit und Anzahl.</p>
+            <p className="text-xs text-muted-foreground">{buchung ? "Einschließlich der Zuschläge für einzeln gebuchte Samstage, Sonntage und Feiertage laut Kundenbuchung." : "Ohne zusätzliche gesondert vereinbarte Zuschläge."} Mit dem Zuweisen bestätigen Sie die ausgewiesene Vergütungsgrundlage, Einheit und Anzahl.</p>
             {visibleOfferErrors.length > 0 && <div role="alert" className="text-destructive"><p className="font-semibold">Bestehende Prüfung sperrt die Zuweisung:</p><ul className="list-disc pl-5">{visibleOfferErrors.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
             <p className="text-xs text-muted-foreground">Bereits versendete oder angenommene Angebote bleiben unverändert.</p>
           </div>

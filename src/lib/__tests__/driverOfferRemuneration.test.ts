@@ -93,3 +93,87 @@ describe('Verwaltungsvorschau Fahrer-Nettovergütung', () => {
     expect(v.mode).toBe('interest'); expect(net(v)).not.toMatch(/\d/);
   });
 });
+
+// Neue Kundenbuchungen mit Tagesauswahl: Fahrerhonorar aus genau den gebuchten Tagen inkl. Zuschlägen (CE-Tag, CE-Woche, Baumaschine).
+import { berechneKostenUebersicht, standardEinsatztage } from '../kostenUebersicht';
+import { agreementNote } from '../offerReadiness';
+import { gebuchteVerguetung, usesKundenbuchung, buchungTarifError, BUCHUNG_STAFFEL, BUCHUNG_TAGESSATZ } from '../driverOfferRemuneration';
+
+describe('Fahrerzuweisung nach den im Buchungskalender gewählten Einsatztagen', () => {
+  const NEU = '2026-12-11T08:00:00Z';
+  const iso = (d: string) => `${d}T00:00:00.000Z`;
+  const buchung = (tarif: string, start: string, end: string, land: string, tage: string[]) => ({
+    tarif_type: tarif, einsatzort: 'TEST-Ort', created_at: NEU,
+    kosten_uebersicht: berechneKostenUebersicht(tarif, start, end, { bundesland: land, einsatztage: tage }),
+  });
+  const zuweisung = (job: any, start: string, end: string, units: number, extra: Record<string, unknown> = {}) => ({
+    rate_type: 'daily', rate_value: BUCHUNG_TAGESSATZ[job.tarif_type], start_date: iso(start), end_date: iso(end), ...extra,
+    admin_note: agreementNote('', { rate: BUCHUNG_TAGESSATZ[job.tarif_type], unit: 'daily', units, place: '', remunerationConfirmed: true, placeConfirmed: false, staffel: BUCHUNG_STAFFEL }),
+  });
+  const zeile = (v: ReturnType<typeof buildDriverOfferView>, start: string) => v.lines.find(([l]) => l.startsWith(start))?.[1] ?? '';
+  const std = (s: string, e: string, land: string) => standardEinsatztage(s, e, land);
+
+  it('CE-Woche Mo–Fr plus einzeln gebuchter Samstag: 1.645,00 € + 349,00 € + 25 % = 2.081,25 € → Fahrer 1.665,00 €', () => {
+    const job = buchung('lkw_ce_woche', '2026-12-14', '2026-12-19', 'NI', [...std('2026-12-14', '2026-12-18', 'NI'), '2026-12-19']);
+    const a = zuweisung(job, '2026-12-14', '2026-12-19', 6);
+    const g = gebuchteVerguetung(job, a)!;
+    expect([g.tage.length, g.grossCents, g.pct, g.commissionCents, g.driverCents]).toEqual([6, 208125, 20, 41625, 166500]);
+    const v = buildDriverOfferView(job, a);
+    expect(v.mode).toBe('binding'); expect(net(v)).toBe('1.665,00 €');
+    expect(zeile(v, 'Vergütete Einheiten')).toContain('19.12.2026');
+    expect(zeile(v, 'Fahrerhonorar netto vor Provision')).toMatch(/1 Woche \(Mo–Fr\) × 1\.645,00 € \+ Sa, 19\.12\.2026: 349,00 € \+ 25 % Zuschlag = 2\.081,25 €/);
+  });
+  it('CE-Woche Hessen 14.–25.12.2026: Werktag 16.12. abgewählt, 25.12. nicht gebucht → 8 Tage, 2.632,00 € → Fahrer 2.105,60 €; ohne manuelle Korrektur', () => {
+    const tage = std('2026-12-14', '2026-12-25', 'HE').filter((t) => t !== '2026-12-16');
+    expect(tage).not.toContain('2026-12-25');
+    const job = buchung('lkw_ce_woche', '2026-12-14', '2026-12-25', 'HE', tage);
+    const a = zuweisung(job, '2026-12-14', '2026-12-25', 8);
+    expect(gebuchteVerguetung(job, a)).toMatchObject({ grossCents: 263200, pct: 20, driverCents: 210560 });
+    expect(buchungTarifError(job, a)).toBeNull();
+    expect(buildDriverOfferView(job, a).missing).toEqual([]);
+  });
+  it('25.12. (Feiertag) einzeln gebucht: 349,00 € + 50 %; Feiertag am Samstag 26.12. nur Feiertagszuschlag, nie doppelt', () => {
+    const job = buchung('lkw_ce', '2026-12-25', '2026-12-26', 'HE', ['2026-12-25', '2026-12-26']);
+    const g = gebuchteVerguetung(job, zuweisung(job, '2026-12-25', '2026-12-26', 2))!;
+    expect(g.positionen.map((p) => p.betrag)).toEqual([523.5, 523.5]);
+    expect([g.grossCents, g.pct, g.driverCents]).toEqual([104700, 20, 83760]);
+  });
+  it('CE-Woche ausschließlich volle Wochen: 2 × 1.645,00 € → 25 %, Fahrer 2.467,50 €', () => {
+    const job = buchung('lkw_ce_woche', '2027-01-11', '2027-01-22', 'NI', std('2027-01-11', '2027-01-22', 'NI'));
+    expect(gebuchteVerguetung(job, zuweisung(job, '2027-01-11', '2027-01-22', 10))).toMatchObject({ grossCents: 329000, pct: 25, driverCents: 246750 });
+  });
+  it('Baumaschine: 5 Werktage + Samstag (+25 %) + 25.12. (+50 %) = 3.789,75 € → 25 %, Fahrer 2.842,31 €', () => {
+    const job = buchung('baumaschine', '2026-12-14', '2026-12-25', 'NI', [...std('2026-12-14', '2026-12-18', 'NI'), '2026-12-19', '2026-12-25']);
+    const a = zuweisung(job, '2026-12-14', '2026-12-25', 7);
+    expect(gebuchteVerguetung(job, a)).toMatchObject({ grossCents: 378975, pct: 25, commissionCents: 94744, driverCents: 284231 });
+    expect(net(buildDriverOfferView(job, a))).toBe('2.842,31 €');
+  });
+  it('Teilzeitraum: nur die im Zuweisungszeitraum gebuchten Einzeltage zählen', () => {
+    const job = buchung('lkw_ce_woche', '2026-12-14', '2026-12-25', 'HE', std('2026-12-14', '2026-12-25', 'HE'));
+    const g = gebuchteVerguetung(job, zuweisung(job, '2026-12-14', '2026-12-18', 5))!;
+    expect([g.tage, g.grossCents, g.pct, g.driverCents]).toEqual([['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'], 164500, 25, 123375]);
+    expect(buchungTarifError(job, zuweisung(job, '2026-12-26', '2026-12-27', 2))).toMatch(/kein vom Auftraggeber im Buchungskalender gebuchter Einsatztag/);
+  });
+  it('neu registrierter und vorhandener Fahrer erhalten beim selben neuen Auftrag dieselbe Vergütung', () => {
+    const job = buchung('lkw_ce', '2026-12-14', '2026-12-19', 'NI', [...std('2026-12-14', '2026-12-18', 'NI'), '2026-12-19']);
+    const neu = buildDriverOfferView(job, zuweisung(job, '2026-12-14', '2026-12-19', 6, { driver_id: 'neu', driver_created_at: '2026-12-11T09:00:00Z' }));
+    const alt = buildDriverOfferView(job, zuweisung(job, '2026-12-14', '2026-12-19', 6, { driver_id: 'alt', driver_created_at: '2025-01-01T00:00:00Z' }));
+    expect(neu).toEqual(alt);
+    expect(net(neu)).toBe('1.745,00 €'); // (5 × 349,00 + 436,25) − 20 %
+  });
+  it('Standardtarif ohne die gebuchten Tage oder mit anderer Tageszahl wird abgelehnt; individueller Satz bleibt möglich', () => {
+    const job = buchung('lkw_ce', '2026-12-14', '2026-12-19', 'NI', [...std('2026-12-14', '2026-12-18', 'NI'), '2026-12-19']);
+    const ohne = { rate_type: 'daily', rate_value: 349, start_date: iso('2026-12-14'), end_date: iso('2026-12-19') };
+    expect(buchungTarifError(job, ohne)).toMatch(/6 Einsatztage im Buchungskalender gebucht/);
+    expect(usesKundenbuchung(job, zuweisung(job, '2026-12-14', '2026-12-19', 5))).toBe(false);
+    expect(buchungTarifError(job, zuweisung(job, '2026-12-14', '2026-12-19', 5))).not.toBeNull();
+    expect(buchungTarifError(job, { ...ohne, rate_value: 400 })).toBeNull();
+  });
+  it('Bestandsauftrag ohne Tagesauswahl: keine Buchungsvergütung, bisherige Berechnung unverändert', () => {
+    const alt = { tarif_type: 'lkw_ce', einsatzort: 'TEST-Ort', created_at: BEFORE, kosten_uebersicht: { netto: 1745, positionen: [{ label: 'LKW-Fahrer CE: 5 Einsatztage × 349,00 €', betrag: 1745 }] } };
+    const a = { rate_type: 'daily', rate_value: 349, start_date: iso('2026-11-16'), end_date: iso('2026-11-20') };
+    expect(gebuchteVerguetung(alt, a)).toBeNull();
+    expect(buchungTarifError(alt, a)).toBeNull();
+    expect(net(buildDriverOfferView(alt, a))).toBe('1.396,00 €');
+  });
+});
