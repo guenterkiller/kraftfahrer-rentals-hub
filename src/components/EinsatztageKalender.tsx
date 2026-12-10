@@ -38,7 +38,7 @@ const EinsatztageKalender = ({ start, end, bundesland, selected, onToggle }: Pro
         <li className="flex items-center gap-1.5"><span className={`inline-block h-4 w-4 rounded border border-border ${FARBE.werktag}`} aria-hidden="true" />Werktag (Mo–Fr)</li>
         <li className="flex items-center gap-1.5"><span className={`inline-block h-4 w-4 rounded border border-amber-300 ${FARBE.wochenende}`} aria-hidden="true" />Samstag / Sonntag</li>
         <li className="flex items-center gap-1.5"><span className={`inline-block h-4 w-4 rounded border border-red-300 ${FARBE.feiertag}`} aria-hidden="true" />Gesetzlicher Feiertag</li>
-        <li className="flex items-center gap-1.5"><span className="inline-flex h-4 w-4 items-center justify-center rounded border-2 border-foreground" aria-hidden="true"><Check className="h-3 w-3" /></span>ausgewählt</li>
+        <li className="flex items-center gap-1.5"><span className="inline-flex h-4 w-4 items-center justify-center rounded border-2 border-foreground" aria-hidden="true"><Check className="h-3.5 w-3.5 text-green-600" strokeWidth={3.5} /></span>ausgewählt</li>
         <li className="flex items-center gap-1.5"><span className="inline-block h-4 w-4 rounded border-2 border-dashed border-muted-foreground/50" aria-hidden="true" />nicht ausgewählt</li>
       </ul>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -78,7 +78,7 @@ const EinsatztageKalender = ({ start, end, bundesland, selected, onToggle }: Pro
                       className={`relative h-10 w-full rounded-md border-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${farbe} ${an ? 'border-foreground font-bold' : 'border-dashed border-muted-foreground/50'}`}
                     >
                       {tag}
-                      {an && <Check className="absolute right-0 top-0 h-3 w-3" aria-hidden="true" />}
+                      {an && <Check className="absolute right-0 top-0 h-3.5 w-3.5 text-green-600" strokeWidth={3.5} aria-hidden="true" />}
                     </button>
                   );
                 })}
