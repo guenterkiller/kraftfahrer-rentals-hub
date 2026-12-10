@@ -792,7 +792,7 @@ export function AdminAssignmentDialog({
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">
               {autoCommissionPct !== null
-                ? "Automatisch festgelegt: Tarifpreis ab 450,00 € netto je Einheit (Tag/Woche) 25 %, darunter 20 %; Spezialfahrzeuge/Baumaschinen/Event/Überführung 25 %; vor dem 02.12.2026 eingegangene Aufträge unverändert. "
+                ? "Automatisch festgelegt: 20 % nur für Positionen des CE-Tagestarifs 349,00 €, alle anderen Tarife 25 % (CE-Wochenpreis einschließlich Resttagen, Fernfahrer, Spezialfahrzeuge/Baumaschinen, Event, Überführung); früher eingegangene Aufträge unverändert. "
                 : ""}Wird dem Fahrer im Vertragstext zur verbindlichen Annahme angezeigt.
             </p>
           </div>
@@ -839,7 +839,7 @@ export function AdminAssignmentDialog({
                 <p><span className="text-muted-foreground">Vom Auftraggeber im Buchungskalender gebuchte Einsatztage:</span> <strong data-testid="paid-units-shown">{buchung.tage.length}</strong></p>
                 <ul className="list-disc pl-5">{buchung.positionen.map((p) => <li key={p.label}>{p.label}: {formatEuro(p.betrag)}</li>)}</ul>
                 <p><span className="text-muted-foreground">Auftragswert netto nach gebuchtem Tarif:</span> {formatEuro(buchung.grossCents / 100)}</p>
-                <p><span className="text-muted-foreground">Vermittlungsprovision {buchung.pct} % (einmal auf den Gesamtbetrag):</span> − {formatEuro(buchung.commissionCents / 100)}</p>
+                <p><span className="text-muted-foreground">Vermittlungsprovision {buchung.pctLabel}:</span> − {formatEuro(buchung.commissionCents / 100)}{buchung.anteile.length > 1 && ` (${buchung.anteile.map((x) => `${x.pct} % auf ${formatEuro(x.grossCents / 100)} = ${formatEuro(x.commissionCents / 100)}`).join("; ")})`}</p>
                 <p className="text-base"><span className="text-muted-foreground">Gesamtes Fahrerhonorar netto für die gebuchten Einsatztage:</span> <strong data-testid="total-net">{formatEuro(buchung.driverCents / 100)}</strong></p>
               </div>
             ) : ceCalculation ? (

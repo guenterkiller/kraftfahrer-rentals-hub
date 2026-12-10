@@ -9,7 +9,7 @@ const driver = {
   fuehrerscheinklassen: ["CE"],
 };
 const job = (id = JOB_ID, extra: Record<string, unknown> = {}) => ({
-  id, status: "sent", approved_at: "2026-11-16T08:00:00Z", created_at: new Date().toISOString(),
+  id, status: "sent", approved_at: "2026-11-16T08:00:00Z", created_at: "2026-12-05T08:00:00Z",
   fuehrerscheinklasse: "C+E", zeitraum: "01.06.2030 bis 30.06.2030",
   fahrzeugtyp: "TEST LKW CE", einsatzort: "TEST-ORT", nachricht: "TEST-AUFGABE",
   tarif_type: "lkw_ce_woche", tarif_netto: 1645, tarif_unit: "je Woche (5 Einsatztage, bis 9 Stunden je Einsatztag)",
@@ -296,7 +296,7 @@ Deno.test("CE-Woche 1.645 € netto, 1 Woche (neuer Auftrag): 25 % → Box 1.233
   for (const leak of ["Marge", "TEST GmbH"]) assert(!html.includes(leak), leak);
 });
 
-Deno.test("CE-Woche 5 Wochen + 2 Resttage (neuer Auftrag): Wochen 25 %, Resttage 329 € 20 % → 6.695,15 € netto, Anteil 2.187,85 €, Summe 8.883,00 €", async () => {
+Deno.test("CE-Woche 5 Wochen + 2 Resttage (Auftragseingang 02.–10.12.2026, Bestand): Wochen 25 %, Resttage 329 € 20 % → 6.695,15 € netto, Anteil 2.187,85 €, Summe 8.883,00 €", async () => {
   const w = makeWorld({ jobs: [ceWeeks()] });
   await w.dispatch();
   const html = w.mailAttempts[0].payload.html;

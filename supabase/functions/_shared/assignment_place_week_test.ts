@@ -4,7 +4,7 @@ import { buildDriverOfferView } from './driver-offer-remuneration.ts';
 import { createOfferSnapshot } from './binding-offer.ts';
 
 const job = { tarif_type: 'lkw_ce_woche', tarif_needs_review: false, einsatzort: 'Völklingen, 66333', company: 'Timberpak GmbH', customer_name: 'Thomas Brandenburg',
-  customer_street: 'August-Clüsserath-Weg', customer_house_number: '1', customer_postal_code: '66333', customer_city: 'Völklingen', besonderheiten: '', weekend_days: [], holiday_days: [] };
+  customer_street: 'August-Clüsserath-Weg', customer_house_number: '1', customer_postal_code: '66333', customer_city: 'Völklingen', besonderheiten: '', weekend_days: [], holiday_days: [], created_at: '2026-12-05T08:00:00Z' };
 const FULL = 'Timberpak GmbH, Thomas Brandenburg, August-Clüsserath-Weg 1, 66333 Völklingen';
 const asg = (note: string, units: number, extra: Record<string, unknown> = {}, j: any = job) => {
   const place = resolvedPlace(j, { admin_note: note })?.place ?? '';

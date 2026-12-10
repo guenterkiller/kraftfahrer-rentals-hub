@@ -113,22 +113,25 @@ describe('Fahrerzuweisung nach den im Buchungskalender gewählten Einsatztagen',
   const zeile = (v: ReturnType<typeof buildDriverOfferView>, start: string) => v.lines.find(([l]) => l.startsWith(start))?.[1] ?? '';
   const std = (s: string, e: string, land: string) => standardEinsatztage(s, e, land);
 
-  it('CE-Woche Mo–Fr plus einzeln gebuchter Samstag: 1.645,00 € + 349,00 € + 25 % = 2.081,25 € → Fahrer 1.665,00 €', () => {
+  it('CE-Woche Mo–Fr plus einzeln gebuchter Samstag: Woche 1.645,00 € mit 25 %, Samstag 349,00 € + 25 % Zuschlag mit 20 % → Fahrer 1.582,75 €', () => {
     const job = buchung('lkw_ce_woche', '2026-12-14', '2026-12-19', 'NI', [...std('2026-12-14', '2026-12-18', 'NI'), '2026-12-19']);
     const a = zuweisung(job, '2026-12-14', '2026-12-19', 6);
     const g = gebuchteVerguetung(job, a)!;
-    expect([g.tage.length, g.grossCents, g.pct, g.commissionCents, g.driverCents]).toEqual([6, 208125, 20, 41625, 166500]);
+    expect([g.tage.length, g.grossCents, g.pct, g.commissionCents, g.driverCents]).toEqual([6, 208125, 25, 49850, 158275]);
+    expect(g.anteile).toEqual([{ pct: 25, grossCents: 164500, commissionCents: 41125 }, { pct: 20, grossCents: 43625, commissionCents: 8725 }]);
     const v = buildDriverOfferView(job, a);
-    expect(v.mode).toBe('binding'); expect(net(v)).toBe('1.665,00 €');
+    expect(v.mode).toBe('binding'); expect(net(v)).toBe('1.582,75 €');
+    expect(zeile(v, 'Vermittlungsprovision')).toBe('25 % / 20 % je Tarifposition = 498,50 € netto');
+    expect(zeile(v, 'Vermittlungsprovision je Tarifposition')).toBe('25 % auf 1.645,00 € = 411,25 €; 20 % auf 436,25 € = 87,25 €');
     expect(zeile(v, 'Vergütete Einheiten')).toContain('19.12.2026');
     expect(zeile(v, 'Fahrerhonorar netto vor Provision')).toMatch(/1 Woche \(Mo–Fr\) × 1\.645,00 € \+ Sa, 19\.12\.2026: 349,00 € \+ 25 % Zuschlag = 2\.081,25 €/);
   });
-  it('CE-Woche Hessen 14.–25.12.2026: Werktag 16.12. abgewählt, 25.12. nicht gebucht → 8 Tage, 2.632,00 € → Fahrer 2.105,60 €; ohne manuelle Korrektur', () => {
+  it('CE-Woche Hessen 14.–25.12.2026: Werktag 16.12. abgewählt, 25.12. nicht gebucht → 8 Tage, 2.632,00 € (Woche + 329-€-Resttage des Wochentarifs) mit 25 % → Fahrer 1.974,00 €; ohne manuelle Korrektur', () => {
     const tage = std('2026-12-14', '2026-12-25', 'HE').filter((t) => t !== '2026-12-16');
     expect(tage).not.toContain('2026-12-25');
     const job = buchung('lkw_ce_woche', '2026-12-14', '2026-12-25', 'HE', tage);
     const a = zuweisung(job, '2026-12-14', '2026-12-25', 8);
-    expect(gebuchteVerguetung(job, a)).toMatchObject({ grossCents: 263200, pct: 20, driverCents: 210560 });
+    expect(gebuchteVerguetung(job, a)).toMatchObject({ grossCents: 263200, pct: 25, pctLabel: '25 %', driverCents: 197400 });
     expect(buchungTarifError(job, a)).toBeNull();
     expect(buildDriverOfferView(job, a).missing).toEqual([]);
   });
@@ -175,5 +178,22 @@ describe('Fahrerzuweisung nach den im Buchungskalender gewählten Einsatztagen',
     expect(gebuchteVerguetung(alt, a)).toBeNull();
     expect(buchungTarifError(alt, a)).toBeNull();
     expect(net(buildDriverOfferView(alt, a))).toBe('1.396,00 €');
+  });
+});
+
+describe('Provisionssätze je Tarif (Festlegung 10.12.2026): 20 % nur beim 349-€-CE-Tagestarif', () => {
+  const NEU = '2026-12-11T08:00:00Z';
+  it('349 €/Tag 20 %; CE-Woche 1.645 € 25 %; Fernfahrer 2.125 €/5 Tage und 450 €/Tag 25 %; Baumaschine 489 € 25 %', () => {
+    expect(commissionPctForTarif('lkw_ce', 349, NEU)).toBe(20);
+    expect(commissionPctForTarif('lkw_ce_woche', 1645, NEU)).toBe(25);
+    expect(commissionPctForTarif('fernfahrer', 2125, NEU)).toBe(25);
+    expect(commissionPctForTarif('fernfahrer', 450, NEU)).toBe(25);
+    expect(commissionPctForTarif('baumaschine', 489, NEU)).toBe(25);
+  });
+  it('CE-Wochentarif: 329-€-Resttag gehört zum Wochentarif (25 %), 349-€-Position bleibt 20 %; vorher eingegangene Aufträge unverändert', () => {
+    expect(commissionPctForTarif('lkw_ce_woche', 329, NEU)).toBe(25);
+    expect(commissionPctForTarif('lkw_ce_woche', 349, NEU)).toBe(20);
+    expect(commissionPctForTarif('lkw_ce_woche', 329, '2026-12-10T18:00:00Z')).toBe(20);
+    expect(commissionPctForTarif('lkw_ce_woche', 329, BEFORE)).toBe(20);
   });
 });

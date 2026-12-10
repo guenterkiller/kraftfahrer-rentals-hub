@@ -62,7 +62,7 @@ export interface CeAssignmentCalculation {
 
 /**
  * CE-Fahrerhonorar aus der vorhandenen Vergütungsgrundlage; Provision genau einmal.
- * Volle Mo–Fr-Wochen: 1.645 € je Woche (Tarifposition ab 450 € → 25 %). Restzeiträume: 329 € je regulärem Tag (unter 450 € → 20 %).
+ * Volle Mo–Fr-Wochen: 1.645 € je Woche (Tarifposition ab 450 € → 25 %). Restzeiträume: 329 € je regulärem Tag (Teil des Wochentarifs → 25 %; Auftragseingang vor dem 10.12.2026, 18:32 UTC: 20 %).
  * Vor dem Stichtag eingegangene Aufträge (jobCreatedAt) bleiben bei 20 %.
  */
 export function calculateCeAssignmentRemuneration(startDate: string, endDate: string, jobCreatedAt?: unknown): CeAssignmentCalculation | null {

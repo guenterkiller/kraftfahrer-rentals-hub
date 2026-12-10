@@ -23,6 +23,9 @@ export const COMMISSION_THRESHOLD_FROM = '2026-12-02T11:00:00Z';
 /** Kunden-Nettotarifpreis je Tarifeinheit (Einsatztag, Woche, Stunde), ab dem einschließlich 25 % statt 20 % gelten. */
 export const COMMISSION_THRESHOLD_CENTS = 45000;
 const STANDARD_UNIT_PRICE: Record<string, number> = { lkw_ce: 349, lkw_ce_woche: 1645, fernfahrer: 450 };
+/** Ab diesem Auftragseingang gelten 20 % ausschließlich für Positionen des 349-€-CE-Tagestarifs; der 329-€-Resttag gehört zum CE-Wochentarif (25 %). */
+export const CE_WOCHE_RESTTAG_FROM = '2026-12-10T18:32:00Z';
+const CE_TAGESTARIF_CENTS = 34900;
 
 /**
  * Provisionssatz je Tarifposition. Unbekannte Tarifart → null (nie geraten). Sondertarife (Baumaschine/Event/Überführung) immer 25 %.
@@ -40,6 +43,7 @@ export function commissionPctForTarif(tarifType: unknown, unitPriceNet?: unknown
   if (Number.isFinite(created) && created < Date.parse(COMMISSION_THRESHOLD_FROM)) return 20;
   const price = Number(unitPriceNet);
   const cents = Math.round((Number.isFinite(price) && price > 0 ? price : STANDARD_UNIT_PRICE[key]) * 100);
+  if (key === 'lkw_ce_woche' && !(Number.isFinite(created) && created < Date.parse(CE_WOCHE_RESTTAG_FROM))) return cents === CE_TAGESTARIF_CENTS ? 20 : 25;
   return cents >= COMMISSION_THRESHOLD_CENTS ? 25 : 20;
 }
 
@@ -220,7 +224,7 @@ export const BUCHUNG_STAFFEL = 'kundenbuchung';
 /** Tagessatz der Zuweisung je Tarif, wenn nach der Kundenbuchung vergütet wird (CE-Woche: Tagesanteil des Wochenpreises). */
 export const BUCHUNG_TAGESSATZ: Record<string, number> = { lkw_ce: 349, lkw_ce_woche: CE_WEEK_DAY_RATE, baumaschine: 489 };
 
-export type GebuchteVerguetung = { tage: string[]; positionen: { label: string; betrag: number }[]; grossCents: number; pct: 20 | 25; commissionCents: number; driverCents: number; formula: string };
+export type GebuchteVerguetung = { tage: string[]; positionen: { label: string; betrag: number }[]; grossCents: number; pct: 20 | 25; pctLabel: string; anteile: { pct: number; grossCents: number; commissionCents: number }[]; commissionCents: number; driverCents: number; formula: string };
 
 const positionPreis = (label: unknown): number | null => {
   const m = String(label ?? '').match(/([\d.]+,\d{2})\s?€/);
@@ -233,8 +237,9 @@ const positionPreis = (label: unknown): number | null => {
  * einzeln gebuchte Samstage (25 %), Sonntage und Feiertage (50 %; Feiertag am Samstag nur Feiertagszuschlag).
  * Deckt die Zuweisung alle gebuchten Tage ab, gelten die gespeicherten Positionen der Kundenkalkulation unverändert;
  * bei einem Teilzeitraum werden die Positionen für die darin gebuchten Tage nach demselben Tarif gebildet.
- * Provision einmal mit einem Satz: der Wochensatz-Anteil (ab 450,00 € je Einheit) gilt nur, wenn ausschließlich volle Wochen
- * vergütet werden, sonst der Satz der Tagespositionen (wie bisher bei CE-Restzeiträumen). null = keine Buchungsgrundlage.
+ * Provision je ursprünglicher Tarifposition (commissionPctForTarif), je Satz einmal centgenau: Positionen des CE-Wochentarifs
+ * (Woche, Resttag) 25 %, Positionen zum 349-€-Tagestarif (auch als Zuschlagsbasis) 20 %. `pct` ist der Satz des gebuchten Tarifs,
+ * `anteile` die Aufteilung je Satz. null = keine Buchungsgrundlage.
  */
 export function gebuchteVerguetung(job: Data, assignment: Data): GebuchteVerguetung | null {
   const tarif = String(job?.tarif_type ?? '');
@@ -254,10 +259,18 @@ export function gebuchteVerguetung(job: Data, assignment: Data): GebuchteVerguet
   if (positionen.length === 0) return null;
   const saetze = positionen.map((p) => commissionPctForTarif(tarif, positionPreis(p.label) ?? BUCHUNG_TAGESSATZ[tarif], job?.created_at));
   if (saetze.some((x) => x === null)) return null;
-  const pct = (saetze.includes(20) ? 20 : 25) as 20 | 25;
-  const grossCents = positionen.reduce((sum, p) => sum + Math.round(p.betrag * 100), 0);
-  const { driverCents, commissionCents } = splitCommission(grossCents, pct);
-  return { tage, positionen, grossCents, pct, commissionCents, driverCents,
+  const jeSatz = new Map<number, number>();
+  positionen.forEach((p, i) => jeSatz.set(saetze[i] as number, (jeSatz.get(saetze[i] as number) ?? 0) + Math.round(p.betrag * 100)));
+  const anteile = [...jeSatz.keys()].sort((x, y) => y - x).map((satz) => {
+    const cents = jeSatz.get(satz) ?? 0;
+    return { pct: satz, grossCents: cents, commissionCents: splitCommission(cents, satz).commissionCents };
+  });
+  const pct = (anteile.length === 1 ? anteile[0].pct : commissionPctForTarif(tarif, undefined, job?.created_at)) as 20 | 25;
+  const grossCents = anteile.reduce((sum, a) => sum + a.grossCents, 0);
+  const commissionCents = anteile.reduce((sum, a) => sum + a.commissionCents, 0);
+  const driverCents = grossCents - commissionCents;
+  const pctLabel = anteile.length === 1 ? `${pct} %` : `${anteile.map((a) => `${a.pct} %`).join(' / ')} je Tarifposition`;
+  return { tage, positionen, grossCents, pct, pctLabel, anteile, commissionCents, driverCents,
     formula: `${positionen.map((p) => p.label).join(' + ')} = ${formatEuro(grossCents / 100)}` };
 }
 
@@ -347,7 +360,8 @@ export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferVi
       ? 'Dazwischenliegende Samstage/Sonntage sind nicht im Wochensatz enthalten; kein Fahrer-Tagessatz vereinbart – ein Wochenendeinsatz ist nicht Gegenstand dieses Angebots und vorab gesondert zu vereinbaren'
       : 'Nicht gesondert vereinbart – keine zusätzlichen Tage angesetzt'],
     ['Fahrerhonorar netto vor Provision (gesamter Auftrag)', complete && buchung ? buchung.formula : staffel && staffel.blocks ? staffel.formula : complete ? `${formatEuro((rateCents ?? 0) / 100)} je ${units?.unit} × ${units?.units} = ${formatEuro((feeCents ?? 0) / 100)}` : none],
-    ['Vermittlungsprovision', complete ? `${pct} % = ${formatEuro((commissionCents ?? 0) / 100)} netto` : 'Nicht festgelegt – keine Zahl angegeben'],
+    ['Vermittlungsprovision', complete ? `${buchung ? buchung.pctLabel : `${pct} %`} = ${formatEuro((commissionCents ?? 0) / 100)} netto` : 'Nicht festgelegt – keine Zahl angegeben'],
+    ...(complete && buchung && buchung.anteile.length > 1 ? [['Vermittlungsprovision je Tarifposition', buchung.anteile.map((a) => `${a.pct} % auf ${formatEuro(a.grossCents / 100)} = ${formatEuro(a.commissionCents / 100)}`).join('; ')] as [string, string]] : []),
     ['Verbleibende Nettovergütung (gesamter Auftrag, zzgl. provisionsfreier An-/Abfahrt)', complete ? formatEuro(((feeCents ?? 0) - (commissionCents ?? 0)) / 100) : none],
     ['Antwortart', complete ? 'Verbindliche Annahme oder Ablehnung möglich' : `Nur unverbindliche Interessenbekundung – fehlend: ${missing.join('; ')}`],
   ];

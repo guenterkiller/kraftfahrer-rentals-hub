@@ -116,12 +116,18 @@ Deno.test('Neue Buchung mit Tagesauswahl: Angebotskopie und verbindliche Fahrerm
   if (buchungTarifError(job, assignment) !== null) throw new Error('Zuweisung nach Buchung muss zulässig sein');
   const snap = createOfferSnapshot(job, assignment);
   const value = (start: string) => snap.job_lines!.find(([l]) => l.startsWith(start))?.[1];
-  if (snap.binding_allowed !== true || snap.commission_pct !== 20) throw new Error(`Angebot: ${snap.binding_allowed} / ${snap.commission_pct}`);
-  if (value('Verbleibende Nettovergütung') !== '1.665,00 €') throw new Error(`Netto: ${value('Verbleibende Nettovergütung')}`);
-  if (value('Vermittlungsprovision') !== '20 % = 416,25 € netto') throw new Error(`Provision: ${value('Vermittlungsprovision')}`);
+  if (snap.binding_allowed !== true || snap.commission_pct !== 25) throw new Error(`Angebot: ${snap.binding_allowed} / ${snap.commission_pct}`);
+  if (value('Verbleibende Nettovergütung') !== '1.582,75 €') throw new Error(`Netto: ${value('Verbleibende Nettovergütung')}`);
+  if (value('Vermittlungsprovision') !== '25 % / 20 % je Tarifposition = 498,50 € netto') throw new Error(`Provision: ${value('Vermittlungsprovision')}`);
   if (/329,00/.test(value('Vereinbarter Satz netto') ?? '')) throw new Error('Tagesanteil darf nicht als Satz erscheinen');
   const mail = renderDriverCompensationBox(snap.job_lines!, true, true);
-  if (mail.split('1.665,00').length !== 2) throw new Error('Netto muss genau einmal in der Fahrermail stehen');
-  for (const verboten of ['2.081,25', '1.645,00', '416,25', '20 %', 'Vermittlungsprovision']) if (mail.includes(verboten)) throw new Error(`Fahrermail enthält ${verboten}`);
+  if (mail.split('1.582,75').length !== 2) throw new Error('Netto muss genau einmal in der Fahrermail stehen');
+  for (const verboten of ['2.081,25', '1.645,00', '498,50', '411,25', '87,25', '20 %', '25 %', 'Vermittlungsprovision']) if (mail.includes(verboten)) throw new Error(`Fahrermail enthält ${verboten}`);
+  // Unverbindliche Erstanfrage aus derselben Kundenkalkulation: identisches Fahrer-Netto.
+  const { interestRemuneration } = await import('./driver-job-offers.ts');
+  const erst = interestRemuneration({ ...job, besonderheiten: 'Wochenendarbeit', tarif_netto: 1645, tarif_unit: 'je Woche' });
+  if (!erst.ok || erst.driverNetCents !== 158275) throw new Error(`Erstanfrage weicht ab: ${JSON.stringify(erst)}`);
+  // Vertrags-PDF-Zeilen: Aufteilung je Tarifposition dokumentiert.
+  if (value('Vermittlungsprovision je Tarifposition') !== '25 % auf 1.645,00 € = 411,25 €; 20 % auf 436,25 € = 87,25 €') throw new Error('Aufteilung je Tarifposition fehlt');
   if (!mail.includes('6 vom Auftraggeber im Buchungskalender gebuchte Einsatztage') || !mail.includes('19.12.2026')) throw new Error('Gebuchte Tage fehlen in der Fahrermail');
 });
