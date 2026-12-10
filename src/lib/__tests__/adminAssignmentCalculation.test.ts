@@ -106,10 +106,10 @@ describe("CE-Honorar im vorhandenen Zuweisungsdialog", () => {
 });
 
 // Fernfahrer-Zuweisung: Fall 14.12.2026–08.01.2027 (26 Kalendertage), Auftragseingang nach dem Stichtag.
-import { buildDriverOfferView as ffView, fernfahrerBlockCents, fernfahrerStaffel, fernfahrerTarifError, usesFernfahrerStaffel, FERNFAHRER_BLOCK_CENTS, FERNFAHRER_TAG_CENTS } from '../driverOfferRemuneration';
+import { buildDriverOfferView as ffView, fernfahrerBlockCents, gebuchteEinsatztage, fernfahrerStaffel, fernfahrerTarifError, usesFernfahrerStaffel, FERNFAHRER_BLOCK_CENTS, FERNFAHRER_TAG_CENTS } from '../driverOfferRemuneration';
 import { agreementNote as ffNote, agreementErrors as ffErrors } from '../offerReadiness';
 import { getDriverCompensation as ffComp } from '../driverCompensation';
-import { berechneKostenUebersicht as ffKunde, FERNFAHRER_WOCHENPREIS } from '../kostenUebersicht';
+import { berechneKostenUebersicht as ffKunde, standardEinsatztage, FERNFAHRER_WOCHENPREIS } from '../kostenUebersicht';
 import { manualUnitsRequired, fernfahrerAgreedDays, automaticPaidUnits as ffAuto } from '../adminAssignmentCalculation';
 import { fernfahrerRegularDays } from '../driverOfferRemuneration';
 import { readFileSync as ffRead } from 'node:fs';
@@ -206,6 +206,36 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
     expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: false, value: '' })).toEqual({ units: 18, regular: 18, deviating: false });
     // eine früher eingetippte Zahl zählt ohne aktivierte Bestätigung nicht
     expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: false, value: '26' }).units).toBe(18);
+  });
+  it('neue Kundenbuchung: im Buchungskalender gewählte Tage gelten für jede Fahrerzuweisung (18 Tage + 1 Samstag = 19 → 8.175,00 € / 6.131,25 €)', () => {
+    const tage = [...standardEinsatztage('2026-12-14', '2027-01-08', 'NI'), '2026-12-19'].sort();
+    expect(tage).toHaveLength(19);
+    const neu = { ...job(), kosten_uebersicht: ffKunde('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI', einsatztage: tage } as never) };
+    expect(neu.kosten_uebersicht?.netto).toBe(8175);
+    const a19 = assignment(19, true, '2026-12-14', '2027-01-08', false);
+    expect(gebuchteEinsatztage(neu, a19)).toEqual(tage);
+    expect(fernfahrerRegularDays(a19, neu)).toMatchObject({ days: 19, calendarDays: 26, gebucht: true });
+    // 19 gebuchte Tage ohne Sonderbestätigung zulässig; die alte Mo–Fr-Zahl 18 wäre jetzt die Abweichung.
+    expect(fernfahrerTarifError(neu, a19)).toBeNull();
+    expect(fernfahrerTarifError(neu, assignment(18, true, '2026-12-14', '2027-01-08', false))).toMatch(/19 Einsatztage im Buchungskalender/);
+    const v = ffView(neu, a19);
+    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('3 × 2.125,00 € je 5 abrechenbare Einsatztage + 4 × 450,00 € je Einsatztag = 8.175,00 €');
+    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toBe('6.131,25 €');
+    // Dialogvorgabe: gebuchte Tage statt Mo–Fr-Zählung, für jeden Tagessatz-Tarif; Event und CE-Woche behalten ihre Regel.
+    expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: false, value: '' }, 19)).toEqual({ units: 19, regular: 19, deviating: false });
+    expect(ffAuto('lkw_ce', 'daily', '2026-12-14', '2027-01-08', 19)).toBe(19);
+    expect(ffAuto('baumaschine', 'daily', '2026-12-14', '2027-01-08', 17)).toBe(17);
+    expect(ffAuto('event', 'daily', '2026-12-14', '2027-01-08', 19)).toBe(26);
+    expect(ffAuto('lkw_ce_woche', 'daily', '2026-12-14', '2026-12-18', 3)).toBe(ffAuto('lkw_ce_woche', 'daily', '2026-12-14', '2026-12-18'));
+    // Kürzerer Zuweisungszeitraum: nur die gebuchten Tage innerhalb des Zeitraums.
+    expect(gebuchteEinsatztage(neu, assignment(5, true, '2026-12-14', '2026-12-20'))).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']);
+  });
+  it('Bestandsauftrag ohne gespeicherte Tagesauswahl: bisherige Zählung Mo–Fr ohne Feiertage bleibt', () => {
+    expect(gebuchteEinsatztage(job(BESTAND), assignment(18))).toBeNull();
+    expect(gebuchteEinsatztage({ ...job(BESTAND), kosten_uebersicht: { netto: 7713.18, basis: { einsatztage: 18 } } }, assignment(18))).toBeNull();
+    expect(fernfahrerRegularDays(assignment(18), job(BESTAND))).toMatchObject({ days: 18, calendarDays: 26 });
+    expect(fernfahrerRegularDays(assignment(18), job(BESTAND))?.gebucht).toBeUndefined();
+    expect(ffAuto('lkw_ce', 'daily', '2026-12-14', '2027-01-08', null)).toBe(18);
   });
   it('18 Einsatztage: 3 × 2.125,00 € + 3 × 450 € = 7.725,00 €; 25 % einmal = 1.931,25 €; Fahrer 5.793,75 €', () => {
     expect(fernfahrerStaffel(18, 25)).toMatchObject({ blocks: 3, extraDays: 3, grossCents: 772500, commissionCents: 193125, driverCents: 579375 });

@@ -105,8 +105,9 @@ export function manualUnitsRequired(tarifType: unknown, rateType: "hourly" | "da
 }
 
 /** Fernfahrer-Einsatztage: reguläre Tage des Zeitraums, außer der Administrator bestätigt ausdrücklich eine abweichend vereinbarte Zahl. */
-export function fernfahrerAgreedDays(startDate: string, endDate: string, override: { active: boolean; value: string }): { units: number; regular: number | null; deviating: boolean } {
-  const regular = countRegularMondayFridayDays(startDate, endDate);
+export function fernfahrerAgreedDays(startDate: string, endDate: string, override: { active: boolean; value: string }, gebucht?: number | null): { units: number; regular: number | null; deviating: boolean } {
+  // Neue Buchungen: die vom Kunden im Kalender gewählten Tage; sonst Mo–Fr ohne Feiertage.
+  const regular = gebucht ?? countRegularMondayFridayDays(startDate, endDate);
   if (!override.active) return { units: regular ?? Number.NaN, regular, deviating: false };
   const units = override.value.trim() ? Number(override.value) : Number.NaN;
   return { units, regular, deviating: units !== regular };
@@ -118,6 +119,7 @@ export function automaticPaidUnits(
   rateType: "hourly" | "daily" | "weekly",
   startDate: string,
   endDate: string,
+  gebucht?: number | null,
 ): number | null {
   if (tarifType === "lkw_ce_woche") return calculateCeAssignmentRemuneration(startDate, endDate)?.paidUnits ?? null;
   if (rateType === "weekly") {
@@ -126,7 +128,8 @@ export function automaticPaidUnits(
   }
   if (rateType !== "daily") return null;
   if (tarifType === "event") return calendarDayCount(startDate, endDate);
-  return countRegularMondayFridayDays(startDate, endDate);
+  // Neue Buchungen: Tagessatz × vom Kunden im Kalender gewählte Tage, unabhängig vom Fahrertyp.
+  return gebucht ?? countRegularMondayFridayDays(startDate, endDate);
 }
 
 /** Liest ausschließlich vorhandene Datumsangaben aus dem gespeicherten Auftragszeitraum. */

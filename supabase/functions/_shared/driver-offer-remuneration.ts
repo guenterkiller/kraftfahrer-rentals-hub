@@ -203,13 +203,27 @@ export function usesFernfahrerStaffel(job: Data, assignment: Data): boolean {
 }
 
 /**
- * Reguläre abrechenbare Fernfahrer-Einsatztage des gebuchten Zeitraums: Montag–Freitag ohne bundesweite gesetzliche Feiertage.
+ * Vom Kunden im Buchungskalender einzeln gewählte Einsatztage (nur neue Buchungen mit gespeicherter Tagesauswahl),
+ * begrenzt auf den Zuweisungszeitraum. null bei Bestandsaufträgen ohne Tagesauswahl – dort gilt die bisherige Zählung.
+ * Maßgeblich ist allein die Kundenbuchung, nie der Fahrer oder dessen Registrierungszeitpunkt.
+ */
+export function gebuchteEinsatztage(job: Data, assignment: Data): string[] | null {
+  const tage = (job as any)?.kosten_uebersicht?.basis?.tage;
+  const s = day(assignment?.start_date), e = day(assignment?.end_date);
+  if (!Array.isArray(tage) || tage.length === 0 || !s || !e) return null;
+  return [...new Set(tage.filter((t: unknown): t is string => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) && t >= s && t <= e))];
+}
+
+/**
+ * Reguläre abrechenbare Fernfahrer-Einsatztage des gebuchten Zeitraums: bei neuen Buchungen die vom Kunden gewählten Tage, sonst Montag–Freitag ohne bundesweite gesetzliche Feiertage.
  * Samstage, Sonntage und Feiertage zählen nie automatisch.
  */
-export function fernfahrerRegularDays(assignment: Data): { days: number; calendarDays: number; holidays: string[] } | null {
+export function fernfahrerRegularDays(assignment: Data, job?: Data): { days: number; calendarDays: number; holidays: string[]; gebucht?: boolean } | null {
   const s = day(assignment?.start_date), e = day(assignment?.end_date);
   const calendarDays = periodDays(assignment);
   if (!s || !e || !calendarDays) return null;
+  const gebucht = gebuchteEinsatztage(job, assignment);
+  if (gebucht) return { days: gebucht.length, calendarDays, holidays: [], gebucht: true };
   const wd = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
   const holidays = listSurchargeDays(s, e).filter((d: any) => d.kind === 'feiertag' && wd(d.date) >= 1 && wd(d.date) <= 5);
   let weekdays = 0;
@@ -226,7 +240,9 @@ export function fernfahrerTarifError(job: Data, assignment: Data): string | null
   if (!usesFernfahrerStaffel(job, assignment))
     return 'Fernfahrerauftrag: Zuweisung nur nach dem gebuchten Tarif (450,00 € je Einsatztag, ' + formatEuro(fernfahrerBlockCents(job) / 100) + ' je 5 abrechenbare Einsatztage) mit ausdrücklich vereinbarten abrechenbaren Einsatztagen.';
   const agreed = readAgreement(assignment) as Data | null;
-  const regular = fernfahrerRegularDays(assignment);
+  const regular = fernfahrerRegularDays(assignment, job);
+  if (regular?.gebucht && agreed?.units !== regular.days && agreed?.tageAbweichendBestaetigt !== true)
+    return `Fernfahrerauftrag: Der Auftraggeber hat im Zeitraum ${regular.days} Einsatztage im Buchungskalender gebucht. Eine abweichende Zahl ist nur mit ausdrücklicher Bestätigung der Vereinbarung mit dem Auftraggeber möglich.`;
   if (regular && agreed?.units !== regular.days && agreed?.tageAbweichendBestaetigt !== true)
     return `Fernfahrerauftrag: Der Zeitraum enthält ${regular.days} reguläre abrechenbare Einsatztage (Montag–Freitag ohne gesetzliche Feiertage). Eine abweichende Zahl, etwa zusätzliche Wochenend- oder Feiertagseinsätze, ist nur mit ausdrücklicher Bestätigung der Vereinbarung mit dem Auftraggeber möglich.`;
   return null;

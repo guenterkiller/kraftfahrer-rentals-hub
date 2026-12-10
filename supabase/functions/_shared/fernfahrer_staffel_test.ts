@@ -47,6 +47,18 @@ Deno.test('Bestandsauftrag vom 09.12.2026 (vor Preisumstellung) behält 2.121,06
   assertEquals(value(createOfferSnapshot(mitKalkulation, assignment(18)).job_lines!, 'Verbleibende Nettovergütung'), '5.784,88 €');
 });
 
+Deno.test('Neue Kundenbuchung: gebuchte Kalendertage gelten bei der Zuweisung; Bestandsauftrag behält Mo–Fr-Zählung', async () => {
+  const { berechneKostenUebersicht, standardEinsatztage } = await import('./kosten-uebersicht.ts');
+  const tage = [...standardEinsatztage('2026-12-14', '2027-01-08', 'NI'), '2026-12-19'].sort();
+  const neu = { ...job('2026-12-11T08:00:00Z'), kosten_uebersicht: berechneKostenUebersicht('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI', einsatztage: tage }) };
+  assertEquals(fernfahrerTarifError(neu, assignment(19, true, false)), null);
+  assert(/19 Einsatztage im Buchungskalender/.test(fernfahrerTarifError(neu, assignment(18, true, false)) ?? ''));
+  assertEquals(value(createOfferSnapshot(neu, assignment(19, true, false)).job_lines!, 'Verbleibende Nettovergütung'), '6.131,25 €');
+  // Bestandsauftrag ohne Tagesauswahl: 18 reguläre Tage, 19 nur mit ausdrücklicher Bestätigung.
+  assertEquals(fernfahrerTarifError(job('2026-12-09T13:34:21Z'), assignment(18, true, false)), null);
+  assert(/18 reguläre abrechenbare Einsatztage/.test(fernfahrerTarifError(job('2026-12-09T13:34:21Z'), assignment(19, true, false)) ?? ''));
+});
+
 Deno.test('Goslar 14.12.2026–08.01.2027: 18 reguläre Einsatztage → 7.725,00 € / 1.931,25 € / 5.793,75 € in Angebot und Fahrermail', async () => {
   const { fernfahrerRegularDays } = await import('./driver-offer-remuneration.ts');
   const j = job('2026-12-11T08:00:00Z'), a = assignment(18);
