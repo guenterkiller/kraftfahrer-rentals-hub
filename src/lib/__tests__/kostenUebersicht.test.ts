@@ -71,7 +71,7 @@ describe('Kostenübersicht – Berechnung', () => {
 
   it('Wochenpreis: Feiertag Mo–Fr wird separat zu 349 € + 50 % berechnet', () => {
     // 25.12.2026 (Fr, 1. Weihnachtstag)
-    const k = berechneKostenUebersicht('lkw_ce_woche', '2026-12-25', '2026-12-25');
+    const k = berechneKostenUebersicht('lkw_ce_woche', '2026-12-25', '2026-12-25', { feiertagsarbeit: true });
     expect(k!.netto).toBeCloseTo(349 * 1.5, 2);
   });
 

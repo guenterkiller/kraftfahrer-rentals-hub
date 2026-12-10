@@ -21,6 +21,7 @@ import {
   ANFRAGE_AUFTRAG_ENTSTEHUNG,
   ANFRAGE_NAECHSTER_SCHRITT,
   zuschlagHinweis,
+  einsatztageHinweis,
 } from '../kosten-uebersicht.ts';
 
 export const FERNVERKEHR_UEBERNACHTUNG =
@@ -233,7 +234,7 @@ export const CustomerBookingConfirmation = ({
               {zuschlagHinweis(wochenendarbeit, feiertage)}
             </Text>
           )}
-          {istFernfahrer && kostenUebersicht && (typeof zeitraumMitRuhetagen === 'boolean' ? zeitraumMitRuhetagen : fernverkehrZeitraumMitWochenende(timeframe)) !== false ? (
+          {istFernfahrer && kostenUebersicht && !kostenUebersicht.basis && (typeof zeitraumMitRuhetagen === 'boolean' ? zeitraumMitRuhetagen : fernverkehrZeitraumMitWochenende(timeframe)) !== false ? (
             <Text {...getTextProps({ ...textStyles.paragraph, fontSize: '13px', margin: '8px 0 0 0' })}>
               <strong>{VORKALKULATION_TITEL}:</strong> {FERNVERKEHR_OHNE_GESAMTPREIS} {OFFENE_KOSTEN_HINWEIS}
             </Text>
@@ -259,7 +260,9 @@ export const CustomerBookingConfirmation = ({
               <Text {...getTextProps({ ...textStyles.paragraph, fontSize: '13px', margin: '8px 0 0 0' })}>
                 Unverbindlich; abgerechnet werden die tatsächlich geleisteten Einsatztage. {OFFENE_KOSTEN_HINWEIS}
               </Text>
-              {istFernfahrer && (
+              {kostenUebersicht.basis ? (
+                <Text {...getTextProps({ ...textStyles.paragraph, fontSize: '13px', margin: '6px 0 0 0' })}>{einsatztageHinweis(kostenUebersicht.basis)}</Text>
+              ) : istFernfahrer && (
                 <Text {...getTextProps({ ...textStyles.paragraph, fontSize: '13px', margin: '6px 0 0 0' })}>{FERNVERKEHR_WERKTAGE_HINWEIS}</Text>
               )}
             </>

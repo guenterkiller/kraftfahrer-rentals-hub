@@ -36,15 +36,16 @@ describe('Wochenendtage nur bei gebuchter Wochenendarbeit', () => {
   it('Baumaschine Mo–So ohne Wochenendarbeit: 5 × 489 €', () => {
     expect(berechneKostenUebersicht('baumaschine', '2026-11-16', '2026-11-22')?.netto).toBe(2445);
   });
-  it('Feiertag an Werktag bleibt unverändert (3.10.2025, Fr) mit Zuschlag', () => {
-    const k = berechneKostenUebersicht('lkw_ce', '2025-10-03', '2025-10-03');
+  it('Feiertag an Werktag (3.10.2025, Fr): nur bei ausdrücklicher Anfrage, dann mit Zuschlag', () => {
+    expect(berechneKostenUebersicht('lkw_ce', '2025-10-03', '2025-10-03')).toBeNull();
+    const k = berechneKostenUebersicht('lkw_ce', '2025-10-03', '2025-10-03', { feiertagsarbeit: true });
     expect(k?.netto).toBe(523.5);
   });
-  it('Event- und Fernfahrer-Pauschale unverändert (jeder Kalendertag, ohne Zuschläge)', () => {
+  it('Event unverändert (jeder Kalendertag); Fernfahrer Mo–Fr, Wochenende nur angefragt, ohne Zuschläge', () => {
     expect(berechneKostenUebersicht('event', '2026-11-16', '2026-11-22')?.netto).toBe(7 * 489);
     expect(berechneKostenUebersicht('event', '2026-11-16', '2026-11-22', { wochenendarbeit: true })?.netto).toBe(7 * 489);
-    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22')?.netto)
-      .toBe(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22', { wochenendarbeit: true })?.netto);
+    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22')?.netto).toBe(2121.06);
+    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22', { wochenendarbeit: true })?.netto).toBe(3021.06);
   });
   it('Anforderung wird nur bei exakter Checkbox-Bezeichnung erkannt', () => {
     expect(wochenendarbeitGebucht(['Wochenendarbeit'])).toBe(true);

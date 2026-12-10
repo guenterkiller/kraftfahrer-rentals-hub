@@ -4,7 +4,7 @@ import { renderAsync } from '../_shared/render-email.ts';
 import React from 'npm:react@18.3.1';
 import { CustomerBookingConfirmation } from '../_shared/email-templates/customer-booking-confirmation.tsx';
 import { analyzeWeekendHoliday } from '../_shared/german-holidays.ts';
-import { tarifOhneZuschlaege, wochenendarbeitGebucht, gebuchteFeiertage, ANFRAGE_BETREFF } from '../_shared/kosten-uebersicht.ts';
+import { tarifOhneZuschlaege, wochenendarbeitGebucht, feiertagsarbeitGebucht, gebuchteFeiertage, ANFRAGE_BETREFF } from '../_shared/kosten-uebersicht.ts';
 import { storeCustomerMailSnapshot } from '../_shared/customer-mail-snapshot.ts';
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
@@ -105,10 +105,14 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Maßgeblich ist der tatsächliche Einsatzzeitraum: wenn ISO-Daten vorliegen,
     // wird die Wochenend-/Feiertagserkennung serverseitig neu berechnet.
-    const kalender = einsatzbeginn ? analyzeWeekendHoliday(einsatzbeginn, einsatzende || einsatzbeginn) : undefined;
-    // Sa/So nur bei ausdrücklich angeforderter Wochenendarbeit (nie aus dem bloßen Zeitraum).
-    const computed = kalender && !wochenendarbeitGebucht(anforderungen)
-      ? { ...kalender, hasSaturday: false, hasSunday: false, affected: kalender.holidays.length > 0 }
+    // Bundesland nur aus der mit der Anfrage gespeicherten Kalkulationsbasis.
+    const bundesland = (kosten_uebersicht as { basis?: { bundesland?: string | null } } | null)?.basis?.bundesland ?? null;
+    const kalender = einsatzbeginn ? analyzeWeekendHoliday(einsatzbeginn, einsatzende || einsatzbeginn, bundesland) : undefined;
+    // Sa/So nur bei ausdrücklich angeforderter Wochenendarbeit, Feiertage nur bei ausdrücklich angefragten Feiertagseinsätzen.
+    const mitWochenende = wochenendarbeitGebucht(anforderungen);
+    const mitFeiertagen = feiertagsarbeitGebucht(anforderungen);
+    const computed = kalender
+      ? { ...kalender, affected: (mitWochenende && (kalender.hasSaturday || kalender.hasSunday)) || (mitFeiertagen && kalender.holidays.length > 0) }
       : kalender;
     // Event- und Fernfahrer-Pauschale: keine Wochenend-/Feiertagszuschläge.
     const affected = tarifOhneZuschlaege(tarif?.tarif) ? false : computed ? computed.affected : Boolean(weekend_holiday_affected);
@@ -164,7 +168,7 @@ const handler = async (req: Request): Promise<Response> => {
         isUeberfuehrung: tarif?.tarif === 'ueberfuehrung',
         weekendHolidayAffected: affected,
         wochenendarbeit: !tarifOhneZuschlaege(tarif?.tarif) && wochenendarbeitGebucht(anforderungen),
-        feiertage: tarifOhneZuschlaege(tarif?.tarif) || !einsatzbeginn ? [] : gebuchteFeiertage(einsatzbeginn, einsatzende || einsatzbeginn, wochenendarbeitGebucht(anforderungen)),
+        feiertage: tarifOhneZuschlaege(tarif?.tarif) || !einsatzbeginn ? [] : gebuchteFeiertage(einsatzbeginn, einsatzende || einsatzbeginn, mitWochenende, mitFeiertagen, bundesland),
         weekendHolidayAcknowledged: acknowledged,
         tarif: tarif,
         surchargeDays: surcharge_days,

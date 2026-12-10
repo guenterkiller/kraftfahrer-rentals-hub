@@ -60,9 +60,9 @@ Deno.test('Kunden-Eingangsbestätigung: kurz, Kundenpreis, Status Anfrage, keine
   assert(wo.t.includes('1.645,00 €') && !wo.t.includes('1.745'));
   // Fernverkehr: Übernachtung im Führerhaus/LKW, kein Widerspruch, keine Hotelkosten.
   assert(ff.t.includes('regelmäßige wöchentliche Ruhezeit (mind. 45 Std.) darf nicht im Fahrzeug') && ff.t.includes('keine Hotelkosten automatisch') && !ff.t.includes('Keine Übernachtung erforderlich') && !/Hotelbudget/.test(ff.t), 'Fernverkehr-Unterkunft');
-  assert(ff.t.includes('2.121,06 €') && ff.t.includes('403,00 € / 2.524,06 €') && ff.t.includes('alle Werktage des Zeitraums sind Einsatztage') && !ff.t.includes('zählt jeden Kalendertag'), 'Fernverkehr Mo–Fr');
-  const ffwe = await kundenmail('1c2', 'Eingangsbestätigung – Fernverkehr mit Wochenende (kein Gesamtbetrag, Ruhetage offen)', 'fernfahrer', 'LKW CE', true, { unterkunftOption: 'keine', zeitraumMitRuhetagen: true }, '2026-11-16', '2026-11-23');
-  assert(!ffwe.t.includes('Summe netto') && !ffwe.t.includes('3.471,06') && ffwe.t.includes('deshalb nennen wir noch keinen Gesamtbetrag') && ffwe.t.includes('2.121,06 €') && ffwe.t.includes('450,00 €'), 'Fernverkehr Wochenende ohne erfundenen Gesamtpreis');
+  assert(ff.t.includes('2.121,06 €') && ff.t.includes('403,00 € / 2.524,06 €') && ff.t.includes('Berechnungsgrundlage: 5 abrechenbare Einsatztage') && !ff.t.includes('zählt jeden Kalendertag'), 'Fernverkehr Mo–Fr');
+  const ffwe = await kundenmail('1c2', 'Eingangsbestätigung – Fernverkehr mit Wochenende (nur Mo–Fr berechnet)', 'fernfahrer', 'LKW CE', true, { unterkunftOption: 'keine', zeitraumMitRuhetagen: true }, '2026-11-16', '2026-11-23');
+  assert(ffwe.t.includes('Summe netto') && ffwe.t.includes('2.571,06') && ffwe.t.includes('6 abrechenbare Einsatztage im angefragten Zeitraum von 8 Kalendertagen') && !ffwe.t.includes('3.471,06') && !ffwe.t.includes('deshalb nennen wir noch keinen Gesamtbetrag') && ffwe.t.includes('2.121,06 €') && ffwe.t.includes('450,00 €'), 'Fernverkehr mit Wochenende: nur Mo–Fr berechnet');
   // CE Tag vs. CE Woche: jeweils nur der gewählte Tarif.
   assert(ce.t.includes('349,00 €') && !ce.t.includes('1.645'), 'CE Tag zeigt keinen Wochenpreis');
   assert(wo.t.includes('1.645,00 €') && !wo.t.includes('349,00 € netto je tatsächlichem Einsatztag'), 'CE Woche zeigt keinen Tagespreis');
@@ -74,7 +74,7 @@ Deno.test('Kunden-Eingangsbestätigung: kurz, Kundenpreis, Status Anfrage, keine
     assert(!LANG.test(m.t), `lang: ${m.t.match(LANG)?.[0]}`);
     assert(m.t.includes(ANFRAGE_EINGANG_TEXT) && m.t.includes(ANFRAGE_NAECHSTER_SCHRITT) && !/(?<![Uu]n)verbindliche Anfrage/.test(m.t) && m.t.includes('Vermittlungsbedingungen'));
     assert(!/Annahme durch einen Fahrer|Fahrer (hat )?(angenommen|abgelehnt)|Interessenanfrage|Kandidaten|Verfügbarkeitsprüfung/.test(m.t));
-    assert(m.t.length < (m === ff || m === ffwe ? 3200 : 2800), `zu lang: ${m.t.length}`);
+    assert(m.t.length < (m === ff || m === ffwe ? 3500 : 3100), `zu lang: ${m.t.length}`);
   }
 });
 

@@ -4,7 +4,7 @@ import { renderAsync } from '../_shared/render-email.ts';
 import React from 'npm:react@18.3.1';
 import { AdminBookingNotification } from '../_shared/email-templates/admin-booking-notification.tsx';
 import { resolveTarif, MASCHINENBEDIENUNG_LABELS, isUeberfuehrung, UEBERFUEHRUNG_LABEL, UEBERFUEHRUNG_TARIF_TYPE, type Maschinenbedienung } from '../_shared/tarif-zuordnung.ts';
-import { listSurchargeDays } from '../_shared/german-holidays.ts';
+import { listSurchargeDays, bundeslandKuerzel } from '../_shared/german-holidays.ts';
 import { parseUnterkunftObergrenze } from './unterkunft-obergrenze.ts';
 import { validateCustomerConfirmation } from '../_shared/customer-confirmation.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -14,6 +14,7 @@ import {
   type UnterkunftOption,
   tarifOhneZuschlaege,
   wochenendarbeitGebucht,
+  feiertagsarbeitGebucht,
   gebuchteZuschlagstage,
 } from '../_shared/kosten-uebersicht.ts';
 
@@ -213,11 +214,14 @@ const handler = async (req: Request): Promise<Response> => {
     // Unverbindliche Vorkalkulation serverseitig berechnen (Client-Werte sind nicht maßgeblich)
     // Sa/So nur bei ausdrücklich angeforderter Wochenendarbeit – nie aus dem bloßen Kalenderzeitraum.
     const wochenendarbeit = wochenendarbeitGebucht(anforderungen);
+    // Feiertage nur bei ausdrücklich angefragten Feiertagseinsätzen; Bundesland nur aus der Auswahl des Bestellers.
+    const feiertagsarbeit = feiertagsarbeitGebucht(anforderungen);
+    const bundesland = bundeslandKuerzel(requestData.einsatz_bundesland);
     const kostenUebersicht = berechneKostenUebersicht(
       tarif.tarif,
       String(requestData.einsatzbeginn || ''),
       String(requestData.einsatzende || requestData.einsatzbeginn || ''),
-      { wochenendarbeit }
+      { wochenendarbeit, feiertagsarbeit, bundesland }
     );
 
     // Wochenend-/Feiertage im Einsatzzeitraum
@@ -226,8 +230,9 @@ const handler = async (req: Request): Promise<Response> => {
     const ohneZuschlaege = tarifOhneZuschlaege(tarif.tarif);
     const surchargeDays = ohneZuschlaege ? [] : gebuchteZuschlagstage(listSurchargeDays(
       String(requestData.einsatzbeginn || ''),
-      String(requestData.einsatzende || requestData.einsatzbeginn || '')
-    ), wochenendarbeit);
+      String(requestData.einsatzende || requestData.einsatzbeginn || ''),
+      bundesland
+    ), wochenendarbeit, feiertagsarbeit);
     const weekendDays = surchargeDays.filter((d) => d.kind !== 'feiertag').map((d) => `${d.label} – ${d.percent} %`);
     const holidayDays = surchargeDays.filter((d) => d.kind === 'feiertag').map((d) => `${d.label} – ${d.percent} %`);
     

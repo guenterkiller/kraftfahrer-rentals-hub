@@ -8,7 +8,7 @@
  * Diese Datei muss mit src/lib/kostenUebersicht.ts inhaltlich
  * übereinstimmen (Gleichheit per Test geprüft).
  */
-import { listSurchargeDays, germanHolidays } from './german-holidays.ts';
+import { listSurchargeDays, BUNDESLAENDER, bundeslandKuerzel } from './german-holidays.ts';
 
 export type UnterkunftOption = 'gestellt' | 'fahrer_organisiert' | 'keine';
 
@@ -84,6 +84,23 @@ export interface KostenUebersicht {
   ust: number;
   /** Bruttosumme in EUR */
   brutto: number;
+  /** Kalkulationsbasis neuer Anfragen (fehlt bei Altbestand und beim Eventtarif). */
+  basis?: KalkulationsBasis;
+}
+
+/** Vom Besteller bestätigte Tageszählung der Vorkalkulation; wird mit der Anfrage gespeichert. */
+export interface KalkulationsBasis {
+  /** Bundesland des Einsatzortes (Kürzel) oder null = nur bundesweite Feiertage. */
+  bundesland: string | null;
+  kalendertage: number;
+  /** Berechnete Einsatztage insgesamt (Mo–Fr ohne Feiertage plus ausdrücklich angefragte Zusatztage). */
+  einsatztage: number;
+  wochenendarbeit: boolean;
+  feiertagsarbeit: boolean;
+  /** Nicht berechnete gesetzliche Feiertage auf Mo–Fr. */
+  feiertageNichtBerechnet: string[];
+  /** Ausdrücklich angefragte und berechnete Samstage, Sonntage und Feiertage. */
+  zusatztage: string[];
 }
 
 const TAGESSATZ: Record<string, number> = {
@@ -150,9 +167,19 @@ export const istWochenendDatum = (iso: string): boolean => {
   return w === 0 || w === 6;
 };
 
-/** Zuschlagstage nur für ausdrücklich gebuchte Wochenendarbeit; ohne Buchung entfallen Sa/So vollständig. */
-export const gebuchteZuschlagstage = <T extends { date: string }>(tage: T[], wochenendarbeit: boolean): T[] =>
-  wochenendarbeit ? tage : tage.filter((t) => !istWochenendDatum(t.date));
+/** Exakte Anforderungsbezeichnung der Formular-Checkbox für Einsätze an gesetzlichen Feiertagen. */
+export const FEIERTAGSARBEIT_ANFORDERUNG = 'Feiertagsarbeit';
+
+/** Feiertagseinsätze gelten nur als angefragt, wenn der Besteller sie ausdrücklich gewählt hat. */
+export const feiertagsarbeitGebucht = (anforderungen: unknown): boolean =>
+  Array.isArray(anforderungen) && anforderungen.some((a) => String(a ?? '').trim() === FEIERTAGSARBEIT_ANFORDERUNG);
+
+/**
+ * Zuschlagstage nur für ausdrücklich gebuchte Wochenendarbeit; ohne Buchung entfallen Sa/So vollständig.
+ * Mit feiertagsarbeit=false entfallen zusätzlich alle Feiertage (neue Anfragen übergeben den Wert ausdrücklich).
+ */
+export const gebuchteZuschlagstage = <T extends { date: string; kind?: string }>(tage: T[], wochenendarbeit: boolean, feiertagsarbeit = true): T[] =>
+  tage.filter((t) => (!feiertagsarbeit && t.kind === 'feiertag' ? false : wochenendarbeit || !istWochenendDatum(t.date)));
 
 /** Altbestand: gespeicherte Vorkalkulation mit Sa/So-Positionen ohne angeforderte Wochenendarbeit (nur Hinweis, nie Neuberechnung). */
 export const altbestandWochenendeOhneBuchung = (
@@ -168,6 +195,10 @@ export const altbestandWochenendeOhneBuchung = (
 export interface KostenOptionen {
   /** Nur true, wenn „Wochenendarbeit erforderlich“ ausdrücklich gewählt wurde. */
   wochenendarbeit?: boolean;
+  /** Nur true, wenn Einsätze an gesetzlichen Feiertagen ausdrücklich gewählt wurden. */
+  feiertagsarbeit?: boolean;
+  /** Bundesland des Einsatzortes (Kürzel); ohne Angabe nur bundesweite Feiertage. */
+  bundesland?: string | null;
 }
 
 export const formatEuro = (v: number): string =>
@@ -195,20 +226,49 @@ export const berechneKostenUebersicht = (
   const tagessatz = TAGESSATZ[tarifKey];
   if (!isWoche && !tagessatz) return null;
 
-  // Event-Tourneepauschale und Fernfahrer-Pauschale: keine Samstags-, Sonntags- oder Feiertagszuschläge.
+  // Reguläre Einsatztage: Montag–Freitag ohne gesetzliche Feiertage am Einsatzort. Samstage, Sonntage und
+  // Feiertage zählen nur, wenn sie ausdrücklich angefragt sind – nie aus dem bloßen Kalenderzeitraum.
+  // Eventtarif unverändert: jeder Kalendertag ist ein Einsatztag, ohne Zuschläge.
   const wochenendarbeit = optionen.wochenendarbeit === true;
-  // Sa/So werden nie aus dem bloßen Kalenderzeitraum abgeleitet: ohne gebuchte Wochenendarbeit
-  // sind sie keine Einsatztage (gilt für CE-Tag, CE-Woche und Baumaschinen; Event/Fernfahrer unverändert).
-  const ohneWochenende = !wochenendarbeit && !tarifOhneZuschlaege(tarifKey);
-  const surchargeDays = tarifOhneZuschlaege(tarifKey) ? [] : gebuchteZuschlagstage(listSurchargeDays(startISO, endISO || startISO), wochenendarbeit);
-  const surchargeByDate = new Map(surchargeDays.map((d) => [d.date, d]));
+  const feiertagsarbeit = optionen.feiertagsarbeit === true;
+  const bundesland = bundeslandKuerzel(optionen.bundesland);
+  const istEvent = tarifKey === 'event';
+  const zuschlagsfrei = tarifOhneZuschlaege(tarifKey);
+  const freieTage = new Map(listSurchargeDays(startISO, endISO || startISO, bundesland).map((d) => [d.date, d]));
+  const basis: KalkulationsBasis = {
+    bundesland, kalendertage: 0, einsatztage: 0, wochenendarbeit, feiertagsarbeit, feiertageNichtBerechnet: [], zusatztage: [],
+  };
 
   const positionen: KostenPosition[] = [];
-  const holidayCache: Record<number, Record<string, string>> = {};
+  const sonderBasis = isWoche ? WOCHENPREIS_ZUSCHLAG_BASIS : tagessatz;
+  const sonderPositionen: KostenPosition[] = [];
+  let normalTage = 0;
+  for (let d = start; d <= end; d = new Date(d.getTime() + 86400000)) {
+    const dateISO = isoOf(d);
+    basis.kalendertage += 1;
+    const frei = istEvent ? undefined : freieTage.get(dateISO);
+    if (frei) {
+      const gebucht = frei.kind === 'feiertag' ? feiertagsarbeit : wochenendarbeit;
+      if (!gebucht) {
+        if (frei.kind === 'feiertag' && !istWochenendDatum(dateISO)) basis.feiertageNichtBerechnet.push(frei.label);
+        continue;
+      }
+      basis.zusatztage.push(frei.label);
+    }
+    basis.einsatztage += 1;
+    if (frei && !zuschlagsfrei) {
+      sonderPositionen.push({
+        label: `${frei.label}: ${formatEuro(sonderBasis)} + ${frei.percent} % Zuschlag`,
+        betrag: round2(sonderBasis * (1 + frei.percent / 100)),
+      });
+    } else {
+      normalTage += 1;
+    }
+  }
 
   if (tarifKey === 'fernfahrer') {
-    // Jeder ausgewählte Tag zählt zunächst; keine Mo–Fr- oder Feiertagsausnahme.
-    const tage = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+    // Staffel je 5 abrechenbare Einsatztage; ohne Zuschläge.
+    const tage = normalTage;
     const wochen = Math.floor(tage / FERNFAHRER_WOCHENTAGE);
     const resttage = tage % FERNFAHRER_WOCHENTAGE;
     if (wochen > 0) {
@@ -225,26 +285,9 @@ export const berechneKostenUebersicht = (
     }
   } else if (isWoche) {
     // Mo–Fr ohne Feiertag: volle Wochen zu 1.645 €, Resttage zu 329 €.
-    // Sa/So/Feiertage: separat zum geltenden Tagessatz (349 €) zzgl. Zuschlag.
-    let werktage = 0;
-    const sonderPositionen: KostenPosition[] = [];
-    for (let d = start; d <= end; d = new Date(d.getTime() + 86400000)) {
-      const y = d.getUTCFullYear();
-      holidayCache[y] = holidayCache[y] || germanHolidays(y);
-      const dateISO = isoOf(d);
-      if (ohneWochenende && istWochenendDatum(dateISO)) continue;
-      const surcharge = surchargeByDate.get(dateISO);
-      if (surcharge) {
-        sonderPositionen.push({
-          label: `${surcharge.label}: ${formatEuro(WOCHENPREIS_ZUSCHLAG_BASIS)} + ${surcharge.percent} % Zuschlag`,
-          betrag: round2(WOCHENPREIS_ZUSCHLAG_BASIS * (1 + surcharge.percent / 100)),
-        });
-      } else {
-        werktage += 1;
-      }
-    }
-    const volleWochen = Math.floor(werktage / 5);
-    const resttage = werktage % 5;
+    // Angefragte Sa/So/Feiertage: separat zum geltenden Tagessatz (349 €) zzgl. Zuschlag.
+    const volleWochen = Math.floor(normalTage / 5);
+    const resttage = normalTage % 5;
     if (volleWochen > 0) {
       positionen.push({
         label: `${TARIF_NAME.lkw_ce_woche}: ${volleWochen} ${volleWochen === 1 ? 'Woche' : 'Wochen'} (Mo–Fr) × ${formatEuro(WOCHENPREIS)}`,
@@ -259,22 +302,6 @@ export const berechneKostenUebersicht = (
     }
     positionen.push(...sonderPositionen);
   } else {
-    // Jeder Kalendertag ist ein Einsatztag; Sa/So/Feiertage mit Zuschlag.
-    let normalTage = 0;
-    const sonderPositionen: KostenPosition[] = [];
-    for (let d = start; d <= end; d = new Date(d.getTime() + 86400000)) {
-      const dateISO = isoOf(d);
-      if (ohneWochenende && istWochenendDatum(dateISO)) continue;
-      const surcharge = surchargeByDate.get(dateISO);
-      if (surcharge) {
-        sonderPositionen.push({
-          label: `${surcharge.label}: ${formatEuro(tagessatz)} + ${surcharge.percent} % Zuschlag`,
-          betrag: round2(tagessatz * (1 + surcharge.percent / 100)),
-        });
-      } else {
-        normalTage += 1;
-      }
-    }
     if (normalTage > 0) {
       positionen.push({
         label: `${TARIF_NAME[tarifKey]}: ${normalTage} ${normalTage === 1 ? 'Einsatztag' : 'Einsatztage'} × ${formatEuro(tagessatz)}`,
@@ -288,7 +315,7 @@ export const berechneKostenUebersicht = (
 
   const netto = round2(positionen.reduce((s, p) => s + p.betrag, 0));
   const ust = round2(netto * UST_SATZ);
-  return { positionen, netto, ust, brutto: round2(netto + ust) };
+  return { positionen, netto, ust, brutto: round2(netto + ust), ...(istEvent ? {} : { basis }) };
 };
 
 /** Offene (nicht berechenbare) Positionen je nach Unterkunftsauswahl. */
@@ -332,10 +359,12 @@ export const EINSATZBESTAETIGUNG_STATUS_TEXT =
 export const EINSATZBESTAETIGUNG_TEXT =
   'Fahrerexpress hat den folgenden selbstständigen Fahrer verbindlich zugewiesen. Hiermit werden der Einsatz, die vereinbarten Konditionen und die Fahrerdaten bestätigt.';
 
-/** Bundesweite Feiertage, die auf tatsächlich angefragte Einsatztage fallen (Sa/So nur mit Wochenendarbeit). */
-export const gebuchteFeiertage = (startISO: string, endISO: string, wochenendarbeit: boolean): string[] =>
+/** Gesetzliche Feiertage, die auf tatsächlich angefragte Einsatztage fallen (Sa/So nur mit Wochenendarbeit; neue Anfragen: nur mit Feiertagsarbeit). */
+export const gebuchteFeiertage = (
+  startISO: string, endISO: string, wochenendarbeit: boolean, feiertagsarbeit = true, bundesland?: string | null,
+): string[] =>
   startISO
-    ? gebuchteZuschlagstage(listSurchargeDays(startISO, endISO || startISO), wochenendarbeit)
+    ? gebuchteZuschlagstage(listSurchargeDays(startISO, endISO || startISO, bundesland), wochenendarbeit, feiertagsarbeit)
         .filter((t) => t.kind === 'feiertag').map((t) => t.label)
     : [];
 
@@ -346,7 +375,24 @@ export const zuschlagHinweis = (wochenendarbeit: boolean, feiertage: string[]): 
     return `Sie haben Wochenendarbeit angefragt. Für tatsächlich geleistete Einsätze gilt an Samstagen ein Zuschlag von 25 %, an Sonntagen und gesetzlichen Feiertagen von 50 %.${ft}`;
   }
   if (feiertage.length) {
-    return `Auf einen angefragten Werktag fällt ein bundesweiter gesetzlicher Feiertag (${feiertage.join(', ')}). Nur wenn an diesem Tag tatsächlich ein Einsatz stattfindet, gilt ein Zuschlag von 50 %. Samstage und Sonntage sind ohne angefragte Wochenendarbeit nicht berücksichtigt.`;
+    return `Auf einen angefragten Werktag fällt ein gesetzlicher Feiertag (${feiertage.join(', ')}). Nur wenn an diesem Tag tatsächlich ein Einsatz stattfindet, gilt ein Zuschlag von 50 %. Samstage und Sonntage sind ohne angefragte Wochenendarbeit nicht berücksichtigt.`;
   }
   return null;
+};
+
+/** Kundensichtbare Berechnungsgrundlage der Vorkalkulation (Formular und Eingangsbestätigung wortgleich). */
+export const einsatztageHinweis = (b: KalkulationsBasis): string => {
+  const land = b.bundesland ? BUNDESLAENDER[b.bundesland] : null;
+  const teile = [
+    `Berechnungsgrundlage: ${b.einsatztage} ${b.einsatztage === 1 ? 'abrechenbarer Einsatztag' : 'abrechenbare Einsatztage'} im angefragten Zeitraum von ${b.kalendertage} ${b.kalendertage === 1 ? 'Kalendertag' : 'Kalendertagen'} (Montag–Freitag ohne gesetzliche Feiertage; Samstage, Sonntage und Feiertage nur auf ausdrückliche Anfrage).`,
+  ];
+  if (b.feiertageNichtBerechnet.length) teile.push(`Nicht berechnete Feiertage: ${b.feiertageNichtBerechnet.join(', ')}.`);
+  if (b.zusatztage.length) teile.push(`Ausdrücklich angefragte zusätzliche Einsatztage: ${b.zusatztage.join(', ')}.`);
+  teile.push(land
+    ? `Feiertage laut angegebenem Bundesland des Einsatzortes: ${land}.`
+    : 'Ohne Bundesland sind nur bundesweite Feiertage berücksichtigt; regionale Feiertage werden vor Auftragserteilung geprüft.');
+  if (b.zusatztage.some((t) => !t.startsWith('Sa,') || t.includes('('))) {
+    teile.push('An Sonntagen und Feiertagen können Fahrverbote gelten; mit dieser Anfrage ist keine Ausnahmegenehmigung verbunden.');
+  }
+  return teile.join(' ');
 };

@@ -162,8 +162,11 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
   });
   it('Kundenkalkulation und Fahrerangebot nutzen dieselbe Staffel', () => {
     expect(FERNFAHRER_BLOCK_CENTS).toBe(Math.round(FERNFAHRER_WOCHENPREIS * 100));
-    const kunde = ffKunde('fernfahrer', '2026-12-14', '2027-01-08', { wochenendarbeit: true } as never);
-    expect(Math.round((kunde?.netto ?? 0) * 100)).toBe(fernfahrerStaffel(26, 25)!.grossCents);
+    // Goslar: Kundenvorkalkulation und Zuweisung zählen dieselben 18 Einsatztage (7.713,18 €).
+    const kunde = ffKunde('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI' } as never);
+    expect(kunde?.basis?.einsatztage).toBe(ffAuto('fernfahrer', 'daily', '2026-12-14', '2027-01-08'));
+    expect(Math.round((kunde?.netto ?? 0) * 100)).toBe(fernfahrerStaffel(18, 25)!.grossCents);
+    expect(kunde?.netto).toBe(7713.18);
   });
   it('Kalendertage werden nie ungefragt zu Einsatztagen: ohne Eintrag gesperrt, mehr als der Zeitraum gesperrt', () => {
     expect(manualUnitsRequired('fernfahrer', 'daily')).toBe(false);
