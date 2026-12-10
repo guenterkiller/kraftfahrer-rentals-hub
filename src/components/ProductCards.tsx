@@ -5,7 +5,7 @@ import { Check, Droplets } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useGoToBooking, BOOKING_LINK } from "@/lib/bookingNavigation";
 
-import TarifCardText, { PreiskartenHinweis, PreiskartenDetailsLink, PreiskartenRechtshinweis } from "@/components/TarifCardText";
+import TarifCardText, { HaeufigGebuchtAufkleber, PreiskartenHinweis, PreiskartenDetailsLink, PreiskartenRechtshinweis } from "@/components/TarifCardText";
 import { TARIF_TEXTE, tarifTitel, PREISKARTEN_PUNKTE, PREISKARTE_EVENT_ZUSATZ } from "@/lib/tarifTexte";
 
 const ProductCards = () => {
@@ -76,7 +76,8 @@ const ProductCards = () => {
           </Card>
 
           {/* Fernfahrer-Pauschale */}
-          <Card className="bg-card border border-border border-t-4 border-t-green-600 hover:shadow-lg transition-shadow flex flex-col h-full">
+          <Card className="relative bg-card border border-border border-t-4 border-t-green-600 hover:shadow-lg transition-shadow flex flex-col h-full">
+            <HaeufigGebuchtAufkleber />
             <CardHeader className="pb-2 min-h-[64px]">
               <h3 className="text-base font-semibold leading-tight break-words hyphens-auto text-foreground">Fernfahrer-Pauschale</h3>
             </CardHeader>

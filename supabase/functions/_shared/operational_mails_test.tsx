@@ -56,13 +56,13 @@ Deno.test('Kunden-Eingangsbestätigung: kurz, Kundenpreis, Status Anfrage, keine
   assert(wo.t.includes('1.645,00 € netto für 5 Einsatztage von Montag bis Freitag') && wo.t.includes('312,55 € / 1.957,55 €'));
   const ff = await kundenmail('1c', 'Eingangsbestätigung – Fernfahrer (Fernverkehr)', 'fernfahrer', 'LKW CE', true, { unterkunftOption: 'keine' });
   assert(ff.t.includes('450,00 € netto je tatsächlichem Fernverkehrs-Einsatztag') && ff.t.includes('Keine Samstags-, Sonntags- oder Feiertagszuschläge') && !ff.t.includes('Samstag 25 %'));
-  assert(ff.t.includes('Tarifoption Einzeltag') && ff.t.includes('Tarifoption Woche (vergünstigt)') && ff.t.includes('2.121,06 € netto für je 5 abrechenbare Einsatztage') && !ff.t.includes('2.250'), 'Fernverkehr-Tarifoptionen');
+  assert(ff.t.includes('Tarifoption Einzeltag') && ff.t.includes('Tarifoption Woche (vergünstigt)') && ff.t.includes('2.125,00 € netto für je 5 abrechenbare Einsatztage') && !ff.t.includes('2.250'), 'Fernverkehr-Tarifoptionen');
   assert(wo.t.includes('1.645,00 €') && !wo.t.includes('1.745'));
   // Fernverkehr: Übernachtung im Führerhaus/LKW, kein Widerspruch, keine Hotelkosten.
   assert(ff.t.includes('regelmäßige wöchentliche Ruhezeit (mind. 45 Std.) darf nicht im Fahrzeug') && ff.t.includes('keine Hotelkosten automatisch') && !ff.t.includes('Keine Übernachtung erforderlich') && !/Hotelbudget/.test(ff.t), 'Fernverkehr-Unterkunft');
-  assert(ff.t.includes('2.121,06 €') && ff.t.includes('403,00 € / 2.524,06 €') && ff.t.includes('Berechnungsgrundlage: 5 abrechenbare Einsatztage') && !ff.t.includes('zählt jeden Kalendertag'), 'Fernverkehr Mo–Fr');
+  assert(ff.t.includes('2.125,00 €') && ff.t.includes('403,75 € / 2.528,75 €') && ff.t.includes('Berechnungsgrundlage: 5 abrechenbare Einsatztage') && !ff.t.includes('zählt jeden Kalendertag'), 'Fernverkehr Mo–Fr');
   const ffwe = await kundenmail('1c2', 'Eingangsbestätigung – Fernverkehr mit Wochenende (nur Mo–Fr berechnet)', 'fernfahrer', 'LKW CE', true, { unterkunftOption: 'keine', zeitraumMitRuhetagen: true }, '2026-11-16', '2026-11-23');
-  assert(ffwe.t.includes('Summe netto') && ffwe.t.includes('2.571,06') && ffwe.t.includes('6 abrechenbare Einsatztage im angefragten Zeitraum von 8 Kalendertagen') && !ffwe.t.includes('3.471,06') && !ffwe.t.includes('deshalb nennen wir noch keinen Gesamtbetrag') && ffwe.t.includes('2.121,06 €') && ffwe.t.includes('450,00 €'), 'Fernverkehr mit Wochenende: nur Mo–Fr berechnet');
+  assert(ffwe.t.includes('Summe netto') && ffwe.t.includes('2.575,00') && ffwe.t.includes('6 abrechenbare Einsatztage im angefragten Zeitraum von 8 Kalendertagen') && !ffwe.t.includes('3.475,00') && !ffwe.t.includes('deshalb nennen wir noch keinen Gesamtbetrag') && ffwe.t.includes('2.125,00 €') && ffwe.t.includes('450,00 €'), 'Fernverkehr mit Wochenende: nur Mo–Fr berechnet');
   // CE Tag vs. CE Woche: jeweils nur der gewählte Tarif.
   assert(ce.t.includes('349,00 €') && !ce.t.includes('1.645'), 'CE Tag zeigt keinen Wochenpreis');
   assert(wo.t.includes('1.645,00 €') && !wo.t.includes('349,00 € netto je tatsächlichem Einsatztag'), 'CE Woche zeigt keinen Tagespreis');
@@ -91,7 +91,12 @@ Deno.test('Kunden-Einsatzbestätigung: verbindliche Zuweisung, Fahrerdaten, Kund
     assert(x.includes(FAHRTKOSTEN_TEXT) && x.includes(UNTERKUNFTSHINWEIS), 'Fahrtkosten- und Unterkunftshinweis in HTML');
     assert(m.text.includes(FAHRTKOSTEN_TEXT) && m.text.includes(UNTERKUNFTSHINWEIS), 'Fahrtkosten- und Unterkunftshinweis in Textversion');
     assert(!x.includes('Bei der Buchung gewählte Unterkunftsoption:'), 'ohne gespeicherte Option keine erfundene Optionsauswahl');
-    if (t === 'fernfahrer') assert(x.includes('vergünstigt 2.121,06 €'), 'Einsatzbestätigung Fernverkehr nennt Wochenpreis');
+    if (t === 'fernfahrer') {
+      // Bestandsauftrag (vor der Preisumstellung) behält seinen gebuchten Wochenpreis; neue Aufträge nennen 2.125,00 €.
+      assert(x.includes('vergünstigt 2.121,06 €') && !x.includes('2.125,00'), 'Einsatzbestätigung Bestandsauftrag nennt gebuchten Wochenpreis');
+      const neu = text(buildCustomerAssignmentNotice({ job: job(t, { created_at: '2026-12-11T08:00:00Z' }), driverName: 'TEST Max Mustermann', driverPhone: '+49 000 FAHRER', zeitraum: '16.11.2026 – 20.11.2026', einsatzort: 'TEST-Ort' }).html);
+      assert(neu.includes('vergünstigt 2.125,00 €') && !neu.includes('2.121,06'), 'Einsatzbestätigung neuer Auftrag nennt neuen Wochenpreis');
+    }
     assert(!x.includes('9.999'));
   }
 });
@@ -225,10 +230,10 @@ Deno.test('Fahrer-Endbetrag stammt nur aus dem manuell eingegebenen Fahrersatz, 
     return (shortOfferLines((s.job_lines ?? []), s.binding_allowed === true, 'x').map(([, v]) => v).join(' ').match(/[\d.]+,\d{2} €/g) ?? []);
   };
   // Gleicher Fahrersatz, völlig andere Kundenkalkulation → identischer Fahrerbetrag.
-  const a1 = net(job('fernfahrer', { kosten_uebersicht: { netto: 2121.06 } }), asg());
+  const a1 = net(job('fernfahrer', { kosten_uebersicht: { netto: 2125 } }), asg());
   const a2 = net(job('fernfahrer', { kosten_uebersicht: { netto: 99999 } }), asg());
   assert(a1.length === 1 && a1[0] === '1.800,00 €' && a2[0] === '1.800,00 €', `${a1} / ${a2}`);
-  // Kundenwochenpreis 2.121,06 € ergibt KEINEN abgeleiteten Fahrerbetrag (2.121,06 × 0,8 = 1.696,85 €).
+  // Kundenwochenpreis 2.125,00 € ergibt KEINEN abgeleiteten Fahrerbetrag (2.125,00 × 0,8 = 1.696,85 €).
   assert(!a1.includes('1.696,85 €'));
   // Manuell geänderter Fahrersatz (400 €) bestimmt den Betrag: 400 × 5 × 0,8 = 1.600,00 €.
   const m = net(job('fernfahrer'), asg({ rate_value: 400 }));
@@ -265,5 +270,5 @@ Deno.test('Stornierung an Fahrer: freigegebene Kurztexte', () => {
 Deno.test({ name: 'Kurzübersicht schreiben (nur mit OVERVIEW_OUT)', ignore: !Deno.env.get('OVERVIEW_OUT'), fn: async () => {
   const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const body = mails.sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true })).map((m) => `<section><h2>${esc(m.nr)}. ${esc(m.titel)}</h2><p class="meta"><b>Empfänger:</b> ${esc(m.empfaenger)} · <b>Auslöser:</b> ${esc(m.ausloeser)}<br/><b>Betreff:</b> ${esc(m.betreff)}</p><iframe srcdoc="${m.html.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></section>`).join('');
-  await Deno.writeTextFile((Deno.env.get('OVERVIEW_OUT') ?? ''), `<!doctype html><html lang="de"><meta charset="utf-8"><title>Fahrerexpress – Kurzübersicht operative E-Mails</title><style>@page{size:A4;margin:12mm}body{font:10pt Arial,sans-serif;color:#182b3b}section{break-before:page;break-inside:avoid}h2{font-size:14pt;margin:0 0 6px}.meta{background:#edf2f5;padding:8px;border-left:4px solid #276176}iframe{width:100%;height:900px;border:1px solid #cbd5df}</style><body><h1>Fahrerexpress – Kurzübersicht operative E-Mails</h1><p>Prüfexemplar · TEST-Daten · nicht versendet · Stand 10.11.2026 (aktualisiert). Alle Beispiele sind mit dem tatsächlichen Vorlagencode gerendert.</p><p><b>Regeln:</b> Kundenmails zeigen nur Kundenpreise (LKW CE 349 €/Tag bis 9 h · CE-Woche 1.645 € Mo–Fr · Fernfahrer Einzeltag 450 € je Fernverkehrs-Einsatztag oder vergünstigter Wochenpreis 2.121,06 € je 5 vergütete Einsatztage · CE-Woche und Fernverkehr-Woche bewusst günstiger als Einzeltage · Baumaschine/Spezial 489 €/Tag bis 8 h), nie Fahrerhonorar oder Provision. Fahrermails zeigen als einzigen Preis die Nettovergütung nach Provision. Weitere Konditionen über Links auf die Vermittlungsbedingungen bzw. die Bestätigungsseite.</p>${body}</body></html>`);
+  await Deno.writeTextFile((Deno.env.get('OVERVIEW_OUT') ?? ''), `<!doctype html><html lang="de"><meta charset="utf-8"><title>Fahrerexpress – Kurzübersicht operative E-Mails</title><style>@page{size:A4;margin:12mm}body{font:10pt Arial,sans-serif;color:#182b3b}section{break-before:page;break-inside:avoid}h2{font-size:14pt;margin:0 0 6px}.meta{background:#edf2f5;padding:8px;border-left:4px solid #276176}iframe{width:100%;height:900px;border:1px solid #cbd5df}</style><body><h1>Fahrerexpress – Kurzübersicht operative E-Mails</h1><p>Prüfexemplar · TEST-Daten · nicht versendet · Stand 10.11.2026 (aktualisiert). Alle Beispiele sind mit dem tatsächlichen Vorlagencode gerendert.</p><p><b>Regeln:</b> Kundenmails zeigen nur Kundenpreise (LKW CE 349 €/Tag bis 9 h · CE-Woche 1.645 € Mo–Fr · Fernfahrer Einzeltag 450 € je Fernverkehrs-Einsatztag oder vergünstigter Wochenpreis 2.125,00 € je 5 vergütete Einsatztage · CE-Woche und Fernverkehr-Woche bewusst günstiger als Einzeltage · Baumaschine/Spezial 489 €/Tag bis 8 h), nie Fahrerhonorar oder Provision. Fahrermails zeigen als einzigen Preis die Nettovergütung nach Provision. Weitere Konditionen über Links auf die Vermittlungsbedingungen bzw. die Bestätigungsseite.</p>${body}</body></html>`);
 }});

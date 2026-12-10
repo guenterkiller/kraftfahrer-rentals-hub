@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle, Clock, Euro, FileText, Shield, Truck, AlertCircle } from "lucide-react";
 import { useSEO } from "@/hooks/useSEO";
 import { Link } from "react-router-dom";
-import TarifCardText from "@/components/TarifCardText";
+import TarifCardText, { HaeufigGebuchtAufkleber } from "@/components/TarifCardText";
 import { TARIF_TEXTE, tarifTitel, PREISKARTEN_HINWEIS } from "@/lib/tarifTexte";
 import { useGoToBooking, BOOKING_LINK } from "@/lib/bookingNavigation";
 import { OVERNIGHT_COSTS, TRAVEL_COSTS } from "@/lib/overnightCosts";
@@ -104,9 +104,10 @@ const PreiseUndAblauf = () => {
                   </CardContent>
                 </Card>
 
-                <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-green-100 hover:shadow-lg transition-shadow">
+                <Card className="relative border-2 border-green-200 bg-gradient-to-br from-green-50 to-green-100 hover:shadow-lg transition-shadow">
+                  <HaeufigGebuchtAufkleber className="top-3 right-3" />
                   <CardHeader className="pb-3">
-                    <CardTitle className="text-lg sm:text-xl text-green-900 leading-snug">
+                    <CardTitle className="text-lg sm:text-xl text-green-900 leading-snug pr-28">
                       Fernfahrer-Pauschale
                     </CardTitle>
                   </CardHeader>

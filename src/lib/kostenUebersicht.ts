@@ -115,7 +115,7 @@ const TAGESSATZ: Record<string, number> = {
 };
 
 /** Vorläufig freigegebener Fernfahrerpreis, bewusst ohne Rundung auf volle Euro. */
-export const FERNFAHRER_WOCHENPREIS = 2121.06;
+export const FERNFAHRER_WOCHENPREIS = 2125;
 export const FERNFAHRER_WOCHENTAGE = 5;
 
 const WOCHENPREIS = 1645;
@@ -136,7 +136,7 @@ export const tarifOhneZuschlaege = (tarifKey?: string | null): boolean =>
 
 /** Hinweis zur Fernfahrer-Pauschale vor der Kundenbestätigung (Formular und E-Mail wortgleich). */
 export const FERNFAHRER_PREIS_HINWEIS =
-  'Fernfahrer-Pauschale: 2.121,06 € netto je 5 abrechenbaren Einsatztagen; bei weniger als 5 Einsatztagen sowie je zusätzlichem Einsatztag 450,00 € netto. Unabhängig vom Wochentag, ohne Samstags-, Sonntags- und Feiertagszuschläge und ohne Mehrstundenabrechnung. Ein CE-Wochenpreis wird bei Fernverkehr / Übernachtung im LKW nicht angewendet.';
+  'Fernfahrer-Pauschale: 2.125,00 € netto je 5 abrechenbaren Einsatztagen; bei weniger als 5 Einsatztagen sowie je zusätzlichem Einsatztag 450,00 € netto. Unabhängig vom Wochentag, ohne Samstags-, Sonntags- und Feiertagszuschläge und ohne Mehrstundenabrechnung. Ein CE-Wochenpreis wird bei Fernverkehr / Übernachtung im LKW nicht angewendet.';
 export const FERNFAHRER_WOCHENENDRUHE_HINWEIS =
   'Die Vorkalkulation zählt jeden Kalendertag des angefragten Zeitraums als Einsatztag. Ob Wochenenden oder einzelne Tage als Ruhetage (z. B. Wochenendruhe) nicht abgerechnet werden, wird vor verbindlicher Auftragserteilung mit Ihnen geklärt; abgerechnet werden nur tatsächlich geleistete Einsatztage.';
 

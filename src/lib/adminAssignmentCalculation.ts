@@ -92,7 +92,7 @@ export function calculateCeAssignmentRemuneration(startDate: string, endDate: st
   };
 }
 
-export const FERNFAHRER_WEEKLY_RATE = 2121.06;
+export const FERNFAHRER_WEEKLY_RATE = 2125;
 export const FERNFAHRER_WEEK_DAYS = 5;
 
 /**

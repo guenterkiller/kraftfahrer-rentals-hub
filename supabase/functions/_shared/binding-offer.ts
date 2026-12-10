@@ -4,7 +4,7 @@ import { normalizeCommissionPct } from './driver-contract-terms.ts';
 import { formatEuro, UNTERKUNFT_OPTIONEN, UNTERKUNFT_GRUNDSATZ, type UnterkunftOption } from './kosten-uebersicht.ts';
 import { TRAVEL_COSTS, overnightParagraphs } from './overnight-costs.ts';
 import { readAgreement } from './offer-readiness.ts';
-import { buildDriverOfferView, driverSurchargeText, usesFernfahrerStaffel } from './driver-offer-remuneration.ts';
+import { buildDriverOfferView, driverSurchargeText, fernfahrerBlockCents, usesFernfahrerStaffel } from './driver-offer-remuneration.ts';
 
 export type OfferData = Record<string, any>;
 export type OfferSnapshot = { version: number; job: OfferData; assignment: OfferData; job_lines?: [string, string][]; binding_allowed?: boolean; commission_pct?: 20 | 25 | null };
@@ -101,7 +101,7 @@ export function createOfferSnapshot(job: OfferData, assignment: OfferData): Offe
   }
   if (usesFernfahrerStaffel(copy.job, copy.assignment)) {
     const rateIndex = base.findIndex(([label]) => label === 'Vereinbarter Satz netto');
-    if (rateIndex >= 0) base[rateIndex] = ['Vereinbarter Satz netto', `${formatEuro(450)} je Einsatztag; ${formatEuro(2121.06)} je 5 abrechenbare Einsatztage (gebuchte Fernfahrer-Pauschale)`];
+    if (rateIndex >= 0) base[rateIndex] = ['Vereinbarter Satz netto', `${formatEuro(450)} je Einsatztag; ${formatEuro(fernfahrerBlockCents(copy.job) / 100)} je 5 abrechenbare Einsatztage (gebuchte Fernfahrer-Pauschale)`];
   }
   copy.job_lines = [...base, ...view.lines];
   copy.binding_allowed = view.mode === 'binding';

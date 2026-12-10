@@ -89,14 +89,14 @@ export const TARIF_TEXTE = {
     'netto je tatsächlichem Fernverkehrs-Einsatztag',
     [
       'Gilt unabhängig vom Wochentag: keine Samstags-, Sonntags- oder Feiertagszuschläge',
-      'Wochenpreis: 2.121,06 € netto für je 5 abrechenbare Einsatztage; zusätzliche Einsatztage je 450,00 € netto',
+      'Wochenpreis: 2.125,00 € netto für je 5 abrechenbare Einsatztage; zusätzliche Einsatztage je 450,00 € netto',
       'Pauschale ohne Mehrstundenabrechnung',
       'Hat bei Fernverkehr / Übernachtung im LKW Vorrang vor dem CE-Wochenpreis',
       'Zuzüglich An- und Abfahrt',
     ],
     undefined,
     'netto je tatsächlichem Fernverkehrs-Einsatztag',
-    ['Wochenpreis: 2.121,06 € netto für je 5 abrechenbare Einsatztage; zusätzliche Tage je 450,00 € netto'],
+    ['Wochenpreis: 2.125,00 € netto für je 5 abrechenbare Einsatztage; zusätzliche Tage je 450,00 € netto'],
   ),
   baumaschine: build(
     'Baumaschinenführer/Mischmeister/Spezialfahrzeuge',
@@ -157,7 +157,7 @@ export const PREISKARTEN_PUNKTE = {
   ],
   fernfahrer: [
     'Nationaler und grenzüberschreitender Fernverkehr',
-    'Wochenpreis: 2.121,06 € netto für je 5 abrechenbare Einsatztage',
+    'Wochenpreis: 2.125,00 € netto für je 5 abrechenbare Einsatztage',
     'Keine Samstags-, Sonntags- oder Feiertagszuschläge, keine Mehrstundenabrechnung',
     'Zulässige, fahrtechnisch bedingte Übernachtung im geeigneten Führerhaus',
     'Zwingend erforderliches Hotel bezahlt der Auftraggeber',

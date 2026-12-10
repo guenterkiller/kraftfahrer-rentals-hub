@@ -152,24 +152,40 @@ export function fernverkehrRateOnCeTarif(job: Data, assignment: Data): boolean {
 /** Kennzeichen in der gespeicherten Vereinbarung: Vergütung nach der gebuchten Fernfahrer-Tarifstaffel. */
 export const FERNFAHRER_STAFFEL = 'fernfahrer_5';
 export const FERNFAHRER_TAG_CENTS = 45000;
-export const FERNFAHRER_BLOCK_CENTS = 212106;
+export const FERNFAHRER_BLOCK_CENTS = 212500;
+/** Bis zur Preisumstellung gebuchter Wochenpreis; gilt für diese Aufträge unverändert weiter. */
+export const FERNFAHRER_BLOCK_CENTS_ALT = 212106;
+export const FERNFAHRER_BLOCK_FROM = '2026-12-10T18:00:00Z';
+
+/**
+ * Wochenpreis des gebuchten Auftrags: maßgeblich ist die gespeicherte Vorkalkulation des Kunden,
+ * sonst der Eingang vor der Umstellung. Keine rückwirkende Änderung bestehender Aufträge.
+ */
+export function fernfahrerBlockCents(job: Data): number {
+  const positionen = (job as any)?.kosten_uebersicht?.positionen;
+  const labels = Array.isArray(positionen) ? positionen.map((p: any) => String(p?.label ?? '')).join('|') : '';
+  if (labels.includes('2.121,06')) return FERNFAHRER_BLOCK_CENTS_ALT;
+  if (labels.includes('2.125,00')) return FERNFAHRER_BLOCK_CENTS;
+  const created = Date.parse(String((job as any)?.created_at ?? ''));
+  return Number.isFinite(created) && created < Date.parse(FERNFAHRER_BLOCK_FROM) ? FERNFAHRER_BLOCK_CENTS_ALT : FERNFAHRER_BLOCK_CENTS;
+}
 export const FERNFAHRER_BLOCK_TAGE = 5;
 
 export type FernfahrerStaffel = { days: number; blocks: number; extraDays: number; grossCents: number; pct: 20 | 25; commissionCents: number; driverCents: number; formula: string; breakdown: string };
 
 /**
  * Gebuchter Fernfahrertarif für die ausdrücklich vereinbarten abrechenbaren Einsatztage:
- * je volle 5 Einsatztage 2.121,06 €, jeder weitere Einsatztag 450,00 € (wie die Kundenkalkulation).
+ * je volle 5 Einsatztage der gebuchte Wochenpreis (neu 2.125,00 €, Bestand 2.121,06 €), jeder weitere Einsatztag 450,00 € (wie die Kundenkalkulation).
  * Provision einmal auf den Gesamtbetrag, kaufmännisch auf Cent gerundet; der Fahrer erhält den Rest.
  */
-export function fernfahrerStaffel(days: unknown, pct: unknown): FernfahrerStaffel | null {
+export function fernfahrerStaffel(days: unknown, pct: unknown, blockCents: number = FERNFAHRER_BLOCK_CENTS): FernfahrerStaffel | null {
   const n = Number(days);
   if (!Number.isInteger(n) || n <= 0 || (pct !== 20 && pct !== 25)) return null;
   const blocks = Math.floor(n / FERNFAHRER_BLOCK_TAGE), extraDays = n % FERNFAHRER_BLOCK_TAGE;
-  const grossCents = blocks * FERNFAHRER_BLOCK_CENTS + extraDays * FERNFAHRER_TAG_CENTS;
+  const grossCents = blocks * blockCents + extraDays * FERNFAHRER_TAG_CENTS;
   const commissionCents = Math.round(grossCents * pct / 100);
   const parts = [
-    blocks ? `${blocks} × ${formatEuro(FERNFAHRER_BLOCK_CENTS / 100)} je 5 abrechenbare Einsatztage` : '',
+    blocks ? `${blocks} × ${formatEuro(blockCents / 100)} je 5 abrechenbare Einsatztage` : '',
     extraDays ? `${extraDays} × ${formatEuro(FERNFAHRER_TAG_CENTS / 100)} je Einsatztag` : '',
   ].filter(Boolean);
   const breakdown = [
@@ -209,7 +225,7 @@ export function fernfahrerRegularDays(assignment: Data): { days: number; calenda
 export function fernfahrerTarifError(job: Data, assignment: Data): string | null {
   if (job?.tarif_type !== 'fernfahrer') return null;
   if (!usesFernfahrerStaffel(job, assignment))
-    return 'Fernfahrerauftrag: Zuweisung nur nach dem gebuchten Tarif (450,00 € je Einsatztag, 2.121,06 € je 5 abrechenbare Einsatztage) mit ausdrücklich vereinbarten abrechenbaren Einsatztagen.';
+    return 'Fernfahrerauftrag: Zuweisung nur nach dem gebuchten Tarif (450,00 € je Einsatztag, ' + formatEuro(fernfahrerBlockCents(job) / 100) + ' je 5 abrechenbare Einsatztage) mit ausdrücklich vereinbarten abrechenbaren Einsatztagen.';
   const agreed = readAgreement(assignment) as Data | null;
   const regular = fernfahrerRegularDays(assignment);
   if (regular && agreed?.units !== regular.days && agreed?.tageAbweichendBestaetigt !== true)
@@ -234,7 +250,7 @@ export function buildDriverOfferView(job: Data, assignment: Data): DriverOfferVi
   if (pct === null) missing.push('Tarifart ohne festgelegte Provisionsregel');
 
   const complete = missing.length === 0 && rateCents !== null && units !== null && pct !== null;
-  const staffel = complete && usesFernfahrerStaffel(job, assignment) ? fernfahrerStaffel(units?.units, pct) : null;
+  const staffel = complete && usesFernfahrerStaffel(job, assignment) ? fernfahrerStaffel(units?.units, pct, fernfahrerBlockCents(job)) : null;
   const feeCents = staffel ? staffel.grossCents : complete && rateCents !== null && units ? Math.round(rateCents * units.units) : null;
   const commissionCents = staffel ? staffel.commissionCents : feeCents !== null && pct !== null ? splitCommission(feeCents, pct).commissionCents : null;
   const none = 'Nicht bestimmt – keine Zahl angegeben';

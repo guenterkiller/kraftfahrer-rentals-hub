@@ -2,19 +2,19 @@ import { assertEquals } from 'jsr:@std/assert@1';
 import { pruefeEinsatztage, anforderungenAusAuswahl } from './einsatztage.ts';
 import { berechneKostenUebersicht, standardEinsatztage } from '../_shared/kosten-uebersicht.ts';
 
-Deno.test('Tagesauswahl Niedersachsen 14.12.2026–08.01.2027: 18 Tage = 7.713,18 €; ein Samstag einzeln = 19 Tage', () => {
+Deno.test('Tagesauswahl Niedersachsen 14.12.2026–08.01.2027: 18 Tage = 7.725,00 €; ein Samstag einzeln = 19 Tage', () => {
   const von = '2026-12-14', bis = '2027-01-08';
   const standard = standardEinsatztage(von, bis, 'NI');
   const tage = pruefeEinsatztage(standard, von, bis);
   assertEquals(tage.length, 18);
   assertEquals(anforderungenAusAuswahl(['ADR-Schein', 'Wochenendarbeit', 'Feiertagsarbeit'], tage, von, bis, 'NI'), ['ADR-Schein']);
-  assertEquals(berechneKostenUebersicht('fernfahrer', von, bis, { bundesland: 'NI', einsatztage: tage })?.netto, 7713.18);
+  assertEquals(berechneKostenUebersicht('fernfahrer', von, bis, { bundesland: 'NI', einsatztage: tage })?.netto, 7725);
 
   const mitSamstag = pruefeEinsatztage([...standard, '2026-12-19', '2026-12-19'], von, bis);
   assertEquals(mitSamstag.length, 19);
   assertEquals(anforderungenAusAuswahl([], mitSamstag, von, bis, 'NI'), ['Wochenendarbeit']);
   const k = berechneKostenUebersicht('fernfahrer', von, bis, { bundesland: 'NI', einsatztage: mitSamstag })!;
-  assertEquals(k.netto, 8163.18);
+  assertEquals(k.netto, 8175);
   assertEquals(k.basis?.zusatztage, ['Sa, 19.12.2026']);
   assertEquals(k.basis?.tage, mitSamstag);
 });

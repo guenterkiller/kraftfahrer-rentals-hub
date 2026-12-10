@@ -106,7 +106,7 @@ describe("CE-Honorar im vorhandenen Zuweisungsdialog", () => {
 });
 
 // Fernfahrer-Zuweisung: Fall 14.12.2026–08.01.2027 (26 Kalendertage), Auftragseingang nach dem Stichtag.
-import { buildDriverOfferView as ffView, fernfahrerStaffel, fernfahrerTarifError, usesFernfahrerStaffel, FERNFAHRER_BLOCK_CENTS, FERNFAHRER_TAG_CENTS } from '../driverOfferRemuneration';
+import { buildDriverOfferView as ffView, fernfahrerBlockCents, fernfahrerStaffel, fernfahrerTarifError, usesFernfahrerStaffel, FERNFAHRER_BLOCK_CENTS, FERNFAHRER_TAG_CENTS } from '../driverOfferRemuneration';
 import { agreementNote as ffNote, agreementErrors as ffErrors } from '../offerReadiness';
 import { getDriverCompensation as ffComp } from '../driverCompensation';
 import { berechneKostenUebersicht as ffKunde, FERNFAHRER_WOCHENPREIS } from '../kostenUebersicht';
@@ -115,7 +115,7 @@ import { fernfahrerRegularDays } from '../driverOfferRemuneration';
 import { readFileSync as ffRead } from 'node:fs';
 
 describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Einsatztage)', () => {
-  const NEU = '2026-12-09T13:34:21Z', ALT = '2026-11-10T08:00:00Z';
+  const NEU = '2026-12-11T08:00:00Z', BESTAND = '2026-12-09T13:34:21Z', ALT = '2026-11-10T08:00:00Z';
   const job = (created = NEU) => ({ tarif_type: 'fernfahrer', created_at: created, einsatzort: 'Musterweg 12, 38640 Goslar', company: 'TEST GmbH', customer_street: 'Musterweg', customer_house_number: '12', customer_postal_code: '38640', customer_city: 'Goslar' });
   const assignment = (units: number, staffel = true, start = '2026-12-14', end = '2027-01-08', bestaetigt = units !== 18) => ({
     rate_type: 'daily', rate_value: 450, start_date: `${start}T00:00:00.000Z`, end_date: `${end}T00:00:00.000Z`,
@@ -123,27 +123,27 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
   });
   const line = (v: ReturnType<typeof ffView>, start: string) => v.lines.find(([l]) => l.startsWith(start))?.[1] ?? '';
 
-  it('26 vereinbarte Einsatztage: 5 × 2.121,06 + 1 × 450 = 11.055,30 €; 25 % = 2.763,83 €; Fahrer 8.291,47 €', () => {
-    expect(fernfahrerStaffel(26, 25)).toMatchObject({ blocks: 5, extraDays: 1, grossCents: 1105530, commissionCents: 276383, driverCents: 829147 });
+  it('26 vereinbarte Einsatztage: 5 × 2.125,00 + 1 × 450 = 11.075,00 €; 25 % = 2.768,75 €; Fahrer 8.306,25 €', () => {
+    expect(fernfahrerStaffel(26, 25)).toMatchObject({ blocks: 5, extraDays: 1, grossCents: 1107500, commissionCents: 276875, driverCents: 830625 });
     const a = assignment(26); const v = ffView(job(), a);
     expect([...ffErrors(job(), a), ...v.missing]).toEqual([]);
     expect(fernfahrerTarifError(job(), a)).toBeNull();
     expect(v.mode).toBe('binding'); expect(v.pct).toBe(25);
     expect(line(v, 'Vergütete Einheiten')).toContain('26 vereinbarte vergütete Einsatztage: 5 × 5 abrechenbare Einsatztage zum Wochenpreis + 1 zusätzlicher Einsatztag zum Tagespreis');
-    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('5 × 2.121,06 € je 5 abrechenbare Einsatztage + 1 × 450,00 € je Einsatztag = 11.055,30 €');
-    expect(line(v, 'Vermittlungsprovision').replace(/\u00a0/g, ' ')).toBe('25 % = 2.763,83 € netto');
-    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toBe('8.291,47 €');
+    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('5 × 2.125,00 € je 5 abrechenbare Einsatztage + 1 × 450,00 € je Einsatztag = 11.075,00 €');
+    expect(line(v, 'Vermittlungsprovision').replace(/\u00a0/g, ' ')).toBe('25 % = 2.768,75 € netto');
+    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toBe('8.306,25 €');
   });
   it('Fahrermail-Box liest aus dem gespeicherten Angebot: Gesamtnetto, Auftragswert, Provision genau einmal', () => {
     const c = ffComp(ffView(job(), assignment(26)).lines, true)!;
-    expect(c.totalNet).toBe('8.291,47 €'); expect(c.orderNet).toBe('11.055,30 €');
-    expect(c.commissionLabel).toBe('25 %'); expect(c.commissionAmount).toBe('2.763,83 €'); expect(c.driverSharePct).toBe(75);
+    expect(c.totalNet).toBe('8.306,25 €'); expect(c.orderNet).toBe('11.075,00 €');
+    expect(c.commissionLabel).toBe('25 %'); expect(c.commissionAmount).toBe('2.768,75 €'); expect(c.driverSharePct).toBe(75);
     expect(c.billing).toContain('26 vereinbarte vergütete Einsatztage: 5 × 5 abrechenbare Einsatztage');
     expect(c.unitNet).toBeNull();
   });
-  it('20 vereinbarte Einsatztage = 4 × 2.121,06 € = 8.484,24 €; Fahrer 6.363,18 €', () => {
-    expect(fernfahrerStaffel(20, 25)).toMatchObject({ blocks: 4, extraDays: 0, grossCents: 848424, commissionCents: 212106, driverCents: 636318 });
-    expect(line(ffView(job(), assignment(20)), 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('4 × 2.121,06 € je 5 abrechenbare Einsatztage = 8.484,24 €');
+  it('20 vereinbarte Einsatztage = 4 × 2.125,00 € = 8.500,00 €; Fahrer 6.375,00 €', () => {
+    expect(fernfahrerStaffel(20, 25)).toMatchObject({ blocks: 4, extraDays: 0, grossCents: 850000, commissionCents: 212500, driverCents: 637500 });
+    expect(line(ffView(job(), assignment(20)), 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('4 × 2.125,00 € je 5 abrechenbare Einsatztage = 8.500,00 €');
   });
   it('weniger als 5 Einsatztage: 450 € je Tag', () => {
     expect(fernfahrerStaffel(3, 25)).toMatchObject({ blocks: 0, extraDays: 3, grossCents: 135000, commissionCents: 33750, driverCents: 101250 });
@@ -160,13 +160,24 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
     }
     expect(fernfahrerStaffel(0, 25)).toBeNull(); expect(fernfahrerStaffel(2.5, 25)).toBeNull(); expect(fernfahrerStaffel(5, null)).toBeNull();
   });
+  it('Bestandsauftrag vor der Preisumstellung behält 2.121,06 €: 18 Tage = 7.713,18 €; 25 % = 1.928,30 €; Fahrer 5.784,88 €', () => {
+    expect(fernfahrerBlockCents(job(BESTAND))).toBe(212106);
+    expect(fernfahrerBlockCents(job())).toBe(212500);
+    // Gespeicherte Kundenkalkulation entscheidet vor dem Eingangsdatum.
+    expect(fernfahrerBlockCents({ ...job(), kosten_uebersicht: { positionen: [{ label: 'Fernfahrer-Wochenpreis: 3 × 5 abrechenbare Einsatztage × 2.121,06 €' }] } })).toBe(212106);
+    expect(fernfahrerBlockCents({ ...job(BESTAND), kosten_uebersicht: { positionen: [{ label: 'Fernfahrer-Wochenpreis: 3 × 5 abrechenbare Einsatztage × 2.125,00 €' }] } })).toBe(212500);
+    const v = ffView(job(BESTAND), assignment(18));
+    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('3 × 2.121,06 € je 5 abrechenbare Einsatztage + 3 × 450,00 € je Einsatztag = 7.713,18 €');
+    expect(line(v, 'Vermittlungsprovision').replace(/\u00a0/g, ' ')).toContain('1.928,30 €');
+    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toContain('5.784,88 €');
+  });
   it('Kundenkalkulation und Fahrerangebot nutzen dieselbe Staffel', () => {
     expect(FERNFAHRER_BLOCK_CENTS).toBe(Math.round(FERNFAHRER_WOCHENPREIS * 100));
-    // Goslar: Kundenvorkalkulation und Zuweisung zählen dieselben 18 Einsatztage (7.713,18 €).
+    // Goslar: Kundenvorkalkulation und Zuweisung zählen dieselben 18 Einsatztage (7.725,00 €).
     const kunde = ffKunde('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI' } as never);
     expect(kunde?.basis?.einsatztage).toBe(ffAuto('fernfahrer', 'daily', '2026-12-14', '2027-01-08'));
     expect(Math.round((kunde?.netto ?? 0) * 100)).toBe(fernfahrerStaffel(18, 25)!.grossCents);
-    expect(kunde?.netto).toBe(7713.18);
+    expect(kunde?.netto).toBe(7725);
   });
   it('Kalendertage werden nie ungefragt zu Einsatztagen: ohne Eintrag gesperrt, mehr als der Zeitraum gesperrt', () => {
     expect(manualUnitsRequired('fernfahrer', 'daily')).toBe(false);
@@ -177,7 +188,7 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
   });
   it('neue Fernfahrerzuweisung ohne gebuchten Tarif wird abgelehnt (freier Satz, Wochenpreis individuell, fehlendes Kennzeichen)', () => {
     expect(fernfahrerTarifError(job(), assignment(26, false))).toMatch(/gebuchten Tarif/);
-    expect(fernfahrerTarifError(job(), { ...assignment(26), rate_type: 'weekly', rate_value: 2121.06 })).toMatch(/gebuchten Tarif/);
+    expect(fernfahrerTarifError(job(), { ...assignment(26), rate_type: 'weekly', rate_value: 2125 })).toMatch(/gebuchten Tarif/);
     expect(fernfahrerTarifError(job(), { ...assignment(26), rate_value: 400 })).toMatch(/gebuchten Tarif/);
     expect(fernfahrerTarifError({ ...job(), tarif_type: 'lkw_ce' }, assignment(5, false))).toBeNull();
   });
@@ -196,16 +207,16 @@ describe('Fernfahrerzuweisung nach gebuchtem Tarif (Staffel je 5 abrechenbare Ei
     // eine früher eingetippte Zahl zählt ohne aktivierte Bestätigung nicht
     expect(fernfahrerAgreedDays('2026-12-14', '2027-01-08', { active: false, value: '26' }).units).toBe(18);
   });
-  it('18 Einsatztage: 3 × 2.121,06 € + 3 × 450 € = 7.713,18 €; 25 % einmal = 1.928,30 €; Fahrer 5.784,88 €', () => {
-    expect(fernfahrerStaffel(18, 25)).toMatchObject({ blocks: 3, extraDays: 3, grossCents: 771318, commissionCents: 192830, driverCents: 578488 });
+  it('18 Einsatztage: 3 × 2.125,00 € + 3 × 450 € = 7.725,00 €; 25 % einmal = 1.931,25 €; Fahrer 5.793,75 €', () => {
+    expect(fernfahrerStaffel(18, 25)).toMatchObject({ blocks: 3, extraDays: 3, grossCents: 772500, commissionCents: 193125, driverCents: 579375 });
     const a = assignment(18); const v = ffView(job(), a);
     expect([...ffErrors(job(), a), ...v.missing]).toEqual([]);
     expect(fernfahrerTarifError(job(), a)).toBeNull();
-    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('3 × 2.121,06 € je 5 abrechenbare Einsatztage + 3 × 450,00 € je Einsatztag = 7.713,18 €');
-    expect(line(v, 'Vermittlungsprovision').replace(/\u00a0/g, ' ')).toBe('25 % = 1.928,30 € netto');
-    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toBe('5.784,88 €');
+    expect(line(v, 'Fahrerhonorar netto vor Provision').replace(/\u00a0/g, ' ')).toBe('3 × 2.125,00 € je 5 abrechenbare Einsatztage + 3 × 450,00 € je Einsatztag = 7.725,00 €');
+    expect(line(v, 'Vermittlungsprovision').replace(/\u00a0/g, ' ')).toBe('25 % = 1.931,25 € netto');
+    expect(line(v, 'Verbleibende Nettovergütung').replace(/\u00a0/g, ' ')).toBe('5.793,75 €');
     const c = ffComp(v.lines, true)!;
-    expect(c.totalNet).toBe('5.784,88 €'); expect(c.orderNet).toBe('7.713,18 €'); expect(c.commissionAmount).toBe('1.928,30 €');
+    expect(c.totalNet).toBe('5.793,75 €'); expect(c.orderNet).toBe('7.725,00 €'); expect(c.commissionAmount).toBe('1.931,25 €');
   });
   it('Wochenend-/Feiertagseinsätze nur mit ausdrücklicher Bestätigung: 20 oder 26 Tage ohne Bestätigung gesperrt, mit Bestätigung zulässig', () => {
     expect(fernfahrerTarifError(job(), assignment(20, true, '2026-12-14', '2027-01-08', false))).toMatch(/18 reguläre abrechenbare Einsatztage/);

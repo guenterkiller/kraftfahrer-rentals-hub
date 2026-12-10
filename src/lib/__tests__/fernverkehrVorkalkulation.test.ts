@@ -12,9 +12,9 @@ describe('Fernverkehr-Vorkalkulation im Formular wie Kundenmail', () => {
     expect(fernverkehrMitWochenende('2026-11-16', '2026-11-23')).toBe(true);
     expect(fernverkehrMitWochenende('2026-11-21', '2026-11-21')).toBe(true);
   });
-  it('Mo–Fr ohne Wochenende: Gesamtbetrag bleibt 2.121,06 € (Wochenpreis unverändert)', () => {
+  it('Mo–Fr ohne Wochenende: Gesamtbetrag bleibt 2.125,00 € (Wochenpreis unverändert)', () => {
     expect(fernverkehrMitWochenende('2026-11-16', '2026-11-20')).toBe(false);
-    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-20')?.netto).toBe(2121.06);
+    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-20')?.netto).toBe(2125);
     expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-16')?.netto).toBe(450);
   });
   it('Hinweistexte sind wortgleich mit der Kunden-Eingangsbestätigung', () => {

@@ -12,6 +12,7 @@ import {
   type UnterkunftOption,
 } from "../_shared/kosten-uebersicht.ts";
 import { OVERNIGHT_COSTS } from "../_shared/overnight-costs.ts";
+import { FERNFAHRER_BLOCK_CENTS, fernfahrerBlockCents } from "../_shared/driver-offer-remuneration.ts";
 
 const BEDINGUNGEN_URL = "https://www.kraftfahrer-mieten.com/vermittlungsbedingungen";
 const FAHRTKOSTEN_TEXT = "Die An- und Abfahrtskosten des Fahrers werden zusätzlich zum vereinbarten Einsatzpreis separat berechnet.";
@@ -25,7 +26,11 @@ export function buildCustomerAssignmentNotice({ job, driverName, driverPhone, dr
 }) {
   const tarifText = job?.tarif_needs_review ? undefined : tarifTextByKey(job?.tarif_type);
   // Fernverkehr: vergünstigter Wochenpreis wie in der Eingangsbestätigung (Werte unverändert).
-  const woche = job?.tarif_type === "fernfahrer" ? tarifText?.details.find((d: string) => d.startsWith("Wochenpreis:")) : undefined;
+  // Der Wochenpreis ist der des gebuchten Auftrags (Bestandsaufträge behalten ihren Preis).
+  const woche = job?.tarif_type === "fernfahrer"
+    ? tarifText?.details.find((d: string) => d.startsWith("Wochenpreis:"))
+      ?.replace(formatEuro(FERNFAHRER_BLOCK_CENTS / 100), formatEuro(fernfahrerBlockCents(job) / 100))
+    : undefined;
   const preis = tarifText
     ? `${tarifText.priceLine}${woche ? `; ${woche.replace(/^Wochenpreis:\s*/, "vergünstigt ")}` : ""} (vereinbarter Kundentarif gemäß Preisliste)`
     : "gemäß den mit Ihnen vereinbarten Konditionen";

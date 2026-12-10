@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import TarifCardText, { PreiskartenHinweis, PreiskartenDetailsLink } from "@/components/TarifCardText";
+import TarifCardText, { HaeufigGebuchtAufkleber, PreiskartenHinweis, PreiskartenDetailsLink } from "@/components/TarifCardText";
 import { TARIF_TEXTE, tarifTitel } from "@/lib/tarifTexte";
 import { useGoToBooking, BOOKING_LINK } from "@/lib/bookingNavigation";
 import { OVERNIGHT_COSTS, TRAVEL_COSTS } from "@/lib/overnightCosts";
@@ -79,7 +79,8 @@ const PricingSection = () => {
           </Card>
 
           {/* Fernfahrer-Pauschale */}
-          <Card className="bg-card border border-border border-t-4 border-t-green-600 hover:shadow-lg transition-shadow flex flex-col h-full">
+          <Card className="relative bg-card border border-border border-t-4 border-t-green-600 hover:shadow-lg transition-shadow flex flex-col h-full">
+            <HaeufigGebuchtAufkleber />
             <CardHeader className="pb-2 min-h-[64px]">
               <CardTitle className="text-base font-semibold leading-tight break-words hyphens-auto">Fernfahrer-Pauschale</CardTitle>
             </CardHeader>

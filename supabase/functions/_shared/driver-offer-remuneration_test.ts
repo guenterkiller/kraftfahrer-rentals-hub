@@ -85,16 +85,16 @@ Deno.test('Neue Aufträge: Fernfahrer 450 €/Tag → 25 %, Fahrer 337,50 € je
   assertEquals(val(ce.lines, 'Verbleibende Nettovergütung'), '837,60 €');
   assertEquals(createOfferSnapshot({ ...job, created_at: NEU, tarif_type: 'fernfahrer' }, { ...a, rate_value: 450 }).commission_pct, 25);
 });
-Deno.test('Neue Aufträge: Fernfahrer-Woche 2.121,06 € → 1.590,80 € Fahrer / 530,26 € Fahrerexpress, Summe centgenau', () => {
-  assertEquals(splitCommission(212106, 25), { driverCents: 159080, commissionCents: 53026 });
+Deno.test('Neue Aufträge: Fernfahrer-Woche 2.125,00 € → 1.593,75 € Fahrer / 531,25 € Fahrerexpress, Summe centgenau', () => {
+  assertEquals(splitCommission(212500, 25), { driverCents: 159375, commissionCents: 53125 });
   assertEquals(splitCommission(2301060, 25), { driverCents: 1725795, commissionCents: 575265 });
   assertEquals(splitCommission(164500, 25), { driverCents: 123375, commissionCents: 41125 });
   assertEquals(splitCommission(34900, 20), { driverCents: 27920, commissionCents: 6980 });
-  const w = buildDriverOfferView({ ...job, created_at: NEU, tarif_type: 'fernfahrer' }, { ...a, rate_type: 'weekly', rate_value: 2121.06, end_date: '2026-11-11T00:00:00Z' });
+  const w = buildDriverOfferView({ ...job, created_at: NEU, tarif_type: 'fernfahrer' }, { ...a, rate_type: 'weekly', rate_value: 2125, end_date: '2026-11-11T00:00:00Z' });
   assertEquals(w.mode, 'binding');
-  assert(val(w.lines, 'Fahrerhonorar netto')!.endsWith('× 2 = 4.242,12 €'));
-  assertEquals(val(w.lines, 'Vermittlungsprovision'), '25 % = 1.060,53 € netto');
-  assertEquals(val(w.lines, 'Verbleibende Nettovergütung'), '3.181,59 €');
+  assert(val(w.lines, 'Fahrerhonorar netto')!.endsWith('× 2 = 4.250,00 €'));
+  assertEquals(val(w.lines, 'Vermittlungsprovision'), '25 % = 1.062,50 € netto');
+  assertEquals(val(w.lines, 'Verbleibende Nettovergütung'), '3.187,50 €');
 });
 Deno.test('Altauftrag vom 02.12.2026 01:14 UTC (vor Stichtag): Fernfahrer bleibt bei 20 %', () => {
   const v = buildDriverOfferView({ ...job, created_at: '2026-12-02T01:14:00Z', tarif_type: 'fernfahrer' }, { ...a, rate_value: 450, end_date: '2026-11-06T00:00:00Z' });

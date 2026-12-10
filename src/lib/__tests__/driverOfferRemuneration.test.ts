@@ -20,7 +20,7 @@ describe('Verwaltungsvorschau Fahrer-Nettovergütung', () => {
   });
   it('Provisionssatz je Tarifposition: ab 450,00 € netto je Einheit 25 %, darunter 20 %; Sondertarife 25 %; unbekannt nie geraten', () => {
     expect(commissionPctForTarif('fernfahrer', 450, AFTER)).toBe(25);
-    expect(commissionPctForTarif('fernfahrer', 2121.06, AFTER)).toBe(25);
+    expect(commissionPctForTarif('fernfahrer', 2125, AFTER)).toBe(25);
     expect(commissionPctForTarif('fernfahrer', 449.99, AFTER)).toBe(20);
     expect(commissionPctForTarif('lkw_ce', 349, AFTER)).toBe(20);
     expect(commissionPctForTarif('lkw_ce_woche', 1645, AFTER)).toBe(25);
@@ -35,16 +35,16 @@ describe('Verwaltungsvorschau Fahrer-Nettovergütung', () => {
   });
   it('vor dem Stichtag eingegangene Aufträge bleiben bei 20 % (keine rückwirkende Änderung)', () => {
     expect(commissionPctForTarif('fernfahrer', 450, BEFORE)).toBe(20);
-    expect(commissionPctForTarif('fernfahrer', 2121.06, BEFORE)).toBe(20);
+    expect(commissionPctForTarif('fernfahrer', 2125, BEFORE)).toBe(20);
     expect(commissionPctForTarif('lkw_ce_woche', 1645, BEFORE)).toBe(20);
     expect(commissionPctForTarif('baumaschine', 489, BEFORE)).toBe(25);
   });
   it('centgenaue Aufteilung: Fahreranteil zuerst gerundet, Summe stimmt immer', () => {
     expect(splitCommission(45000, 25)).toEqual({ driverCents: 33750, commissionCents: 11250 });
-    expect(splitCommission(212106, 25)).toEqual({ driverCents: 159080, commissionCents: 53026 });
+    expect(splitCommission(212500, 25)).toEqual({ driverCents: 159375, commissionCents: 53125 });
     expect(splitCommission(2301060, 25)).toEqual({ driverCents: 1725795, commissionCents: 575265 });
     expect(splitCommission(34900, 20)).toEqual({ driverCents: 27920, commissionCents: 6980 });
-    for (const gross of [1, 2, 3, 99, 212106, 212107, 2301060, 164500]) for (const pct of [20, 25]) {
+    for (const gross of [1, 2, 3, 99, 212500, 212107, 2301060, 164500]) for (const pct of [20, 25]) {
       const s = splitCommission(gross, pct); expect(s.driverCents + s.commissionCents).toBe(gross);
     }
   });
@@ -54,10 +54,10 @@ describe('Verwaltungsvorschau Fahrer-Nettovergütung', () => {
     expect(v.lines.find(([l]) => l === 'Vermittlungsprovision')?.[1]).toBe('25 % = 562,50 € netto');
     expect(v.lines.find(([l]) => l.startsWith('Fahrerhonorar netto vor Provision'))?.[1]).toBe('450,00 € je Einsatztag × 5 = 2.250,00 €');
   });
-  it('neuer Auftrag Fernfahrer-Woche 2.121,06 €: Fahrer 1.590,80 €, Fahrerexpress 530,26 €, Summe centgenau', () => {
-    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort', created_at: AFTER }, { rate_type: 'weekly', rate_value: 2121.06, start_date: '2027-01-11T00:00:00.000Z', end_date: '2027-01-15T00:00:00.000Z' });
-    expect(v.mode).toBe('binding'); expect(v.pct).toBe(25); expect(net(v)).toBe('1.590,80 €');
-    expect(v.lines.find(([l]) => l === 'Vermittlungsprovision')?.[1]).toBe('25 % = 530,26 € netto');
+  it('neuer Auftrag Fernfahrer-Woche 2.125,00 €: Fahrer 1.593,75 €, Fahrerexpress 531,25 €, Summe centgenau', () => {
+    const v = buildDriverOfferView({ tarif_type: 'fernfahrer', einsatzort: 'TEST-Ort', created_at: AFTER }, { rate_type: 'weekly', rate_value: 2125, start_date: '2027-01-11T00:00:00.000Z', end_date: '2027-01-15T00:00:00.000Z' });
+    expect(v.mode).toBe('binding'); expect(v.pct).toBe(25); expect(net(v)).toBe('1.593,75 €');
+    expect(v.lines.find(([l]) => l === 'Vermittlungsprovision')?.[1]).toBe('25 % = 531,25 € netto');
   });
   it('neuer Auftrag LKW CE 349 € je Tag × 5 bleibt bei 20 %: Fahrer 1.396,00 €', () => {
     const v = buildDriverOfferView({ tarif_type: 'lkw_ce', einsatzort: 'TEST-Ort', created_at: AFTER }, { rate_type: 'daily', rate_value: 349, start_date: '2027-01-11T00:00:00.000Z', end_date: '2027-01-15T00:00:00.000Z' });

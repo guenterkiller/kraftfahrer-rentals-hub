@@ -6,12 +6,12 @@ import { germanHolidays } from '../germanHolidays';
 const strip = (p: string) => readFileSync(p, 'utf8').split('\n').filter((l) => !/^import |inhaltlich/.test(l)).join('\n');
 
 describe('Einsatztage der Vorkalkulation: Mo–Fr ohne Feiertage am Einsatzort', () => {
-  it('Goslar (Niedersachsen) 14.12.2026–08.01.2027: 26 Kalendertage → 18 Einsatztage = 7.713,18 € netto', () => {
+  it('Goslar (Niedersachsen) 14.12.2026–08.01.2027: 26 Kalendertage → 18 Einsatztage = 7.725,00 € netto', () => {
     const k = berechneKostenUebersicht('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI' })!;
     expect(k.basis).toMatchObject({ bundesland: 'NI', kalendertage: 26, einsatztage: 18, zusatztage: [] });
     expect(k.basis!.feiertageNichtBerechnet).toEqual(['Fr, 25.12.2026 (1. Weihnachtstag)', 'Fr, 01.01.2027 (Neujahr)']);
-    expect(k.positionen.map((p) => p.betrag)).toEqual([6363.18, 1350]);
-    expect(k.netto).toBe(7713.18);
+    expect(k.positionen.map((p) => p.betrag)).toEqual([6375, 1350]);
+    expect(k.netto).toBe(7725);
     const text = einsatztageHinweis(k.basis!);
     expect(text).toContain('18 abrechenbare Einsatztage im angefragten Zeitraum von 26 Kalendertagen');
     expect(text).toContain('Niedersachsen');

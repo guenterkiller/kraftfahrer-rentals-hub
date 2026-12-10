@@ -12,6 +12,17 @@ interface TarifCardTextProps {
   points?: readonly string[];
 }
 
+/** Wochenpreis-Zeile einer Karte wird deutlich hervorgehoben (nur Darstellung, Text unverändert). */
+const istWochenpreis = (zeile: string) => zeile.startsWith('Wochenpreis:');
+const WOCHENPREIS_KLASSE = 'rounded-md bg-green-50 ring-1 ring-green-300 px-1.5 py-1 text-sm font-extrabold !text-green-900';
+
+/** Aufkleber der Fernfahrer-Karte; die Karte braucht dafür `relative`. */
+export const HaeufigGebuchtAufkleber = ({ className = "-top-2.5 right-3" }: { className?: string }) => (
+  <span className={`absolute z-10 bg-green-700 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-sm whitespace-nowrap ${className}`}>
+    Häufig gebucht
+  </span>
+);
+
 /**
  * Einheitliche, kompakte Darstellung eines Preisschilds / einer Tarifkarte.
  * Texte kommen ausschließlich aus src/lib/tarifTexte.ts.
@@ -30,7 +41,7 @@ const TarifCardText = ({
     {points ? (
       <ul className={`${detailClassName} space-y-1.5 pt-2 text-left`}>
         {points.map((d) => (
-          <li key={d} className="flex gap-1.5">
+          <li key={d} className={`flex gap-1.5 ${istWochenpreis(d) ? WOCHENPREIS_KLASSE : ''}`}>
             <Check className="h-3.5 w-3.5 mt-0.5 shrink-0 text-green-700" aria-hidden="true" />
             <span className="min-w-0 [overflow-wrap:anywhere]">{d}</span>
           </li>
@@ -39,7 +50,7 @@ const TarifCardText = ({
     ) : (
       <>
         {tarif.cardLines.map((d) => (
-          <p key={d} className={detailClassName}>{d}</p>
+          <p key={d} className={`${detailClassName} ${istWochenpreis(d) ? WOCHENPREIS_KLASSE : ''}`}>{d}</p>
         ))}
         {tarif.legalNote && <p className={detailClassName}>{tarif.legalNote}</p>}
       </>

@@ -44,8 +44,8 @@ describe('Wochenendtage nur bei gebuchter Wochenendarbeit', () => {
   it('Event unverändert (jeder Kalendertag); Fernfahrer Mo–Fr, Wochenende nur angefragt, ohne Zuschläge', () => {
     expect(berechneKostenUebersicht('event', '2026-11-16', '2026-11-22')?.netto).toBe(7 * 489);
     expect(berechneKostenUebersicht('event', '2026-11-16', '2026-11-22', { wochenendarbeit: true })?.netto).toBe(7 * 489);
-    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22')?.netto).toBe(2121.06);
-    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22', { wochenendarbeit: true })?.netto).toBe(3021.06);
+    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22')?.netto).toBe(2125);
+    expect(berechneKostenUebersicht('fernfahrer', '2026-11-16', '2026-11-22', { wochenendarbeit: true })?.netto).toBe(3025);
   });
   it('Anforderung wird nur bei exakter Checkbox-Bezeichnung erkannt', () => {
     expect(wochenendarbeitGebucht(['Wochenendarbeit'])).toBe(true);

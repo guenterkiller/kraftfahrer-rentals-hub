@@ -18,7 +18,7 @@ describe('Preiskarten-Stichpunkte', () => {
   });
 
   it('Fernfahrer: Wochenpreis, Führerhaus, Hotel durch Auftraggeber, kein langer Rechtsabsatz in der Karte', () => {
-    expect(text('fernfahrer')).toContain('2.121,06 € netto für je 5 abrechenbare Einsatztage');
+    expect(text('fernfahrer')).toContain('2.125,00 € netto für je 5 abrechenbare Einsatztage');
     expect(text('fernfahrer')).toContain('Führerhaus');
     expect(text('fernfahrer')).toContain('Zwingend erforderliches Hotel bezahlt der Auftraggeber');
     expect(text('fernfahrer')).not.toContain('48 Stunden');

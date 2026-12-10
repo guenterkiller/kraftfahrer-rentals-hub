@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { loadAdminContact } from '@/lib/adminContact';
 import { commissionPctForTarif, splitCommission } from '@/lib/driverOfferCommission';
-import { buildDriverOfferView, fernfahrerRegularDays, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL } from '@/lib/driverOfferRemuneration';
+import { buildDriverOfferView, fernfahrerBlockCents, fernfahrerRegularDays, fernfahrerStaffel, fernfahrerTarifError, FERNFAHRER_STAFFEL } from '@/lib/driverOfferRemuneration';
 import { sendAssignmentNotifications } from '@/lib/assignmentNotifications';
 import { formatEuro } from '@/lib/kostenUebersicht';
 import {
@@ -285,7 +285,7 @@ export function AdminAssignmentDialog({
   // Satz automatisch je Tarifposition (ab 450,00 € netto je Einheit 25 %, darunter 20 %; Altaufträge unverändert); serverseitig ebenso erzwungen.
   const autoCommissionPct = commissionPctForTarif(jobData?.tarif_type, effectiveRateValue, jobData?.created_at);
   const selectedCommissionPct = autoCommissionPct ?? Number(commissionPct);
-  const staffel = isFernfahrerTarif ? fernfahrerStaffel(effectivePaidUnits, selectedCommissionPct) : null;
+  const staffel = isFernfahrerTarif ? fernfahrerStaffel(effectivePaidUnits, selectedCommissionPct, fernfahrerBlockCents(jobData)) : null;
   const totalNetCents = staffel ? staffel.driverCents : grossCents !== null ? splitCommission(grossCents, selectedCommissionPct).driverCents : null;
   const unitNetCents = rateCents !== null ? splitCommission(rateCents, selectedCommissionPct).driverCents : null;
 
@@ -675,7 +675,7 @@ export function AdminAssignmentDialog({
           ) : isFernfahrerTarif ? (
             <div className="rounded-md border border-border bg-muted/40 p-3 text-sm" data-testid="fernfahrer-tarif">
               <p className="font-medium">Gebuchter Tarif des Kunden: Fernfahrer-Pauschale</p>
-              <p className="mt-1">450,00 € netto je Einsatztag · 2.121,06 € netto je 5 abrechenbare Einsatztage</p>
+              <p className="mt-1">450,00 € netto je Einsatztag · {formatEuro(fernfahrerBlockCents(jobData) / 100)} netto je 5 abrechenbare Einsatztage</p>
               <p className="mt-1 text-xs text-muted-foreground">Der Tarif ist durch die Kundenanfrage festgelegt und hier nicht änderbar. Die abrechenbaren Einsatztage werden unten automatisch aus dem gebuchten Zeitraum berechnet (Montag–Freitag ohne gesetzliche Feiertage).</p>
             </div>
           ) : (

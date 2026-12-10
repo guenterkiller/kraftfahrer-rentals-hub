@@ -13,7 +13,7 @@ describe('Einzeltagesauswahl im Buchungskalender', () => {
     const k = berechneKostenUebersicht('fernfahrer', '2026-12-11', '2026-12-27', { bundesland: 'HE', einsatztage: HE })!;
     expect(k.basis).toMatchObject({ einsatztage: 10, kalendertage: 17, wochenendarbeit: false, feiertagsarbeit: false, zusatztage: [], werktageAbgewaehlt: [], tage: HE });
     expect(k.basis!.feiertageNichtBerechnet).toEqual(['Fr, 25.12.2026 (1. Weihnachtstag)']);
-    expect(k.netto).toBe(4242.12);
+    expect(k.netto).toBe(4250);
     const text = einsatztageHinweis(k.basis!);
     expect(text).toContain('Berechnungsgrundlage: 10 ausgewählte abrechenbare Einsatztage (Kalenderzeitraum: 17 Tage)');
     expect(text).not.toContain('Kalendertagen');
@@ -51,13 +51,13 @@ describe('Einzeltagesauswahl im Buchungskalender', () => {
     expect(k.netto).toBe(10 * 349);
   });
 
-  it('Niedersachsen 14.12.2026–08.01.2027 Fernfahrer: Vorauswahl 18 Tage = 7.713,18 €; ein zusätzlicher Samstag = 19 Tage ohne Zuschlag', () => {
+  it('Niedersachsen 14.12.2026–08.01.2027 Fernfahrer: Vorauswahl 18 Tage = 7.725,00 €; ein zusätzlicher Samstag = 19 Tage ohne Zuschlag', () => {
     const NI = standardEinsatztage('2026-12-14', '2027-01-08', 'NI');
     expect(NI).toHaveLength(18);
-    expect(berechneKostenUebersicht('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI', einsatztage: NI })!.netto).toBe(7713.18);
+    expect(berechneKostenUebersicht('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI', einsatztage: NI })!.netto).toBe(7725);
     const k = berechneKostenUebersicht('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI', einsatztage: mit(NI, '2026-12-19') })!;
     expect(k.basis).toMatchObject({ einsatztage: 19, zusatztage: ['Sa, 19.12.2026'] });
-    expect(k.netto).toBe(8163.18); // 3 × 2.121,06 € + 4 × 450 €
+    expect(k.netto).toBe(8175); // 3 × 2.125,00 € + 4 × 450 €
   });
 
   it('regionaler Feiertag folgt dem gewählten Bundesland (06.01.2027 nur in Bayern nicht vorausgewählt)', () => {
@@ -72,7 +72,7 @@ describe('Einzeltagesauswahl im Buchungskalender', () => {
 
   it('ohne Tagesauswahl (Bestand, bisheriges Formular) und beim Eventtarif bleibt die bisherige Zählung', () => {
     const alt = berechneKostenUebersicht('fernfahrer', '2026-12-14', '2027-01-08', { bundesland: 'NI' })!;
-    expect(alt.netto).toBe(7713.18);
+    expect(alt.netto).toBe(7725);
     expect(alt.basis!.tage).toBeUndefined();
     expect(einsatztageHinweis(alt.basis!)).toContain('18 abrechenbare Einsatztage im angefragten Zeitraum von 26 Kalendertagen');
     expect(berechneKostenUebersicht('event', '2026-12-11', '2026-12-27', { einsatztage: ['2026-12-11'] })!.netto).toBe(17 * 489);

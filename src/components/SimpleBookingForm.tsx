@@ -4,7 +4,7 @@ import { CUSTOMER_TERMS_VERSION, CUSTOMER_CONFIRMATION_TEXT } from '@/lib/custom
 import { ZAHLUNGSHINWEIS_FORMULAR } from '@/lib/zahlungsbedingungen';
 import { EVENT_TAETIGKEITEN } from '@/lib/eventTaetigkeiten';
 import { scrollToBookingForm } from "@/lib/bookingNavigation";
-import TarifCardText, { PreiskartenHinweis, PreiskartenRechtshinweis } from "@/components/TarifCardText";
+import TarifCardText, { HaeufigGebuchtAufkleber, PreiskartenHinweis, PreiskartenRechtshinweis } from "@/components/TarifCardText";
 import { TARIF_TEXTE, tarifKurz, tarifTitel, EVENT_PREISANZEIGE, PREISKARTEN_PUNKTE, PREISKARTE_EVENT_ZUSATZ, EVENT_KATEGORIE_HINWEIS } from "@/lib/tarifTexte";
 import { Car, ShieldAlert, Construction } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -523,7 +523,8 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                   </CardContent>
                 </Card>
 
-                <Card className="bg-card border border-border border-t-4 border-t-green-600 flex flex-col h-full">
+                <Card className="relative bg-card border border-border border-t-4 border-t-green-600 flex flex-col h-full">
+                  <HaeufigGebuchtAufkleber className="-top-2 right-2" />
                   <CardHeader className="pb-2 px-3 pt-3 min-h-[52px]">
                     <CardTitle className="text-sm lg:text-base font-semibold leading-tight break-words hyphens-auto">Fernfahrer-Pauschale</CardTitle>
                   </CardHeader>

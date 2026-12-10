@@ -320,18 +320,18 @@ Deno.test("Altauftrag vor dem Stichtag (CE-Woche 5 Wochen + 2 Resttage): unverä
   assertStringIncludes(html, "Ihr Netto-Fahreranteil (80 %):</strong> 7.106,40 €");
 });
 
-Deno.test("Fernfahrer (neuer Auftrag): 10 Wochen × 2.121,06 € + 4 Tage × 450 € = 23.010,60 € → Fahrer 17.257,95 €, Fahrerexpress 5.752,65 €", async () => {
+Deno.test("Fernfahrer (neuer Auftrag): 10 Wochen × 2.125,00 € + 4 Tage × 450 € = 23.050,00 € → Fahrer 17.287,50 €, Fahrerexpress 5.762,50 €", async () => {
   const w = makeWorld({ jobs: [job(JOB_ID, { tarif_type: "fernfahrer", tarif_netto: 450, tarif_unit: "je Einsatztag", zeitraum: "vom 03.06.2030 bis 15.08.2030",
-    kosten_uebersicht: { netto: 23010.6, positionen: [
-      { label: "Fernfahrer – Wochenpreis: 10 Wochen × 2.121,06 €", betrag: 21210.6 },
+    kosten_uebersicht: { netto: 23050, positionen: [
+      { label: "Fernfahrer – Wochenpreis: 10 Wochen × 2.125,00 €", betrag: 21250 },
       { label: "4 Einsatztage × 450,00 €", betrag: 1800 },
     ] } })] });
   await w.dispatch();
   const html = w.mailAttempts[0].payload.html;
-  assertStringIncludes(html, "17.257,95 €</p>");
-  assertStringIncludes(html, "Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt):</strong> 23.010,60 €");
-  assertStringIncludes(html, "Fahrerexpress-Anteil 25 %:</strong> − 5.752,65 €");
-  assertStringIncludes(html, "Ihr Netto-Fahreranteil (75 %):</strong> 17.257,95 €");
+  assertStringIncludes(html, "17.287,50 €</p>");
+  assertStringIncludes(html, "Netto-Auftragswert der Fahrleistung (Kundentarif, ohne An-/Abfahrt):</strong> 23.050,00 €");
+  assertStringIncludes(html, "Fahrerexpress-Anteil 25 %:</strong> − 5.762,50 €");
+  assertStringIncludes(html, "Ihr Netto-Fahreranteil (75 %):</strong> 17.287,50 €");
   assertStringIncludes(html, "Grundsatz: 337,50 € netto je Einsatztag");
 });
 
