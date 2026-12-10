@@ -6,6 +6,7 @@ import { AdminBookingNotification } from '../_shared/email-templates/admin-booki
 import { resolveTarif, MASCHINENBEDIENUNG_LABELS, isUeberfuehrung, UEBERFUEHRUNG_LABEL, UEBERFUEHRUNG_TARIF_TYPE, type Maschinenbedienung } from '../_shared/tarif-zuordnung.ts';
 import { listSurchargeDays, bundeslandKuerzel } from '../_shared/german-holidays.ts';
 import { parseUnterkunftObergrenze } from './unterkunft-obergrenze.ts';
+import { pruefeEinsatztage, anforderungenAusAuswahl } from './einsatztage.ts';
 import { validateCustomerConfirmation } from '../_shared/customer-confirmation.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
@@ -58,6 +59,8 @@ interface FahrerAnfrageRequest {
   einsatzende?: string;
   fahrzeugtyp?: string;
   anforderungen?: string[];
+  /** Einzeln im Kalender ausgewählte Einsatztage (ISO). */
+  einsatztage?: string[];
   nachricht?: string;
 
   // Tarifzuordnung (Formular)
@@ -148,7 +151,7 @@ const handler = async (req: Request): Promise<Response> => {
     const nachricht = String(requestData.nachricht || '').trim();
     const anforderungenRaw = Array.isArray(requestData.anforderungen) ? requestData.anforderungen : [];
     // Bei Überführungen keine Fernverkehr-/Tarif-Hinweise übernehmen (keine 450-€-Pauschale möglich)
-    const anforderungen = ueberfuehrung
+    let anforderungen: string[] = ueberfuehrung
       ? anforderungenRaw.filter((a: string) => !/fernverkehr|fernfahrer|tarif/i.test(String(a)))
       : anforderungenRaw;
     
@@ -213,26 +216,35 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Unverbindliche Vorkalkulation serverseitig berechnen (Client-Werte sind nicht maßgeblich)
     // Sa/So nur bei ausdrücklich angeforderter Wochenendarbeit – nie aus dem bloßen Kalenderzeitraum.
+    const bundesland = bundeslandKuerzel(requestData.einsatz_bundesland);
+    const vonISO = String(requestData.einsatzbeginn || '');
+    const bisISO = String(requestData.einsatzende || requestData.einsatzbeginn || '');
+    // Einzeln im Kalender ausgewählte Einsatztage (neues Formular): es zählen nur diese Tage. Die Anforderungen
+    // „Wochenendarbeit“/„Feiertagsarbeit“ werden dann aus der Auswahl abgeleitet, nie umgekehrt.
+    // Ohne Tagesauswahl (bisheriges Formular), beim Eventtarif und bei Überführungen bleibt es bei der bisherigen Zählung.
+    let einsatztage: string[] | null = null;
+    if (Array.isArray(requestData.einsatztage) && !ueberfuehrung && tarif.tarif !== 'event') {
+      einsatztage = pruefeEinsatztage(requestData.einsatztage, vonISO, bisISO);
+      if (einsatztage.length === 0) {
+        return new Response(JSON.stringify({
+          error: 'Bitte wählen Sie mindestens einen Einsatztag im angegebenen Zeitraum aus',
+          details: 'einsatztage must contain at least one date within the requested period'
+        }), { status: 400, headers: jsonCors });
+      }
+      anforderungen = anforderungenAusAuswahl(anforderungen, einsatztage, vonISO, bisISO, bundesland);
+    }
     const wochenendarbeit = wochenendarbeitGebucht(anforderungen);
     // Feiertage nur bei ausdrücklich angefragten Feiertagseinsätzen; Bundesland nur aus der Auswahl des Bestellers.
     const feiertagsarbeit = feiertagsarbeitGebucht(anforderungen);
-    const bundesland = bundeslandKuerzel(requestData.einsatz_bundesland);
-    const kostenUebersicht = berechneKostenUebersicht(
-      tarif.tarif,
-      String(requestData.einsatzbeginn || ''),
-      String(requestData.einsatzende || requestData.einsatzbeginn || ''),
-      { wochenendarbeit, feiertagsarbeit, bundesland }
-    );
+    const kostenUebersicht = berechneKostenUebersicht(tarif.tarif, vonISO, bisISO, { wochenendarbeit, feiertagsarbeit, bundesland, einsatztage });
 
     // Wochenend-/Feiertage im Einsatzzeitraum
     // Event-Tourneepauschale: keine Wochenend-/Feiertagszuschläge.
     // Fernfahrer-Pauschale: ebenfalls keine Wochenend-/Feiertagszuschläge.
     const ohneZuschlaege = tarifOhneZuschlaege(tarif.tarif);
-    const surchargeDays = ohneZuschlaege ? [] : gebuchteZuschlagstage(listSurchargeDays(
-      String(requestData.einsatzbeginn || ''),
-      String(requestData.einsatzende || requestData.einsatzbeginn || ''),
-      bundesland
-    ), wochenendarbeit, feiertagsarbeit);
+    const surchargeDays = ohneZuschlaege ? [] : einsatztage
+      ? listSurchargeDays(vonISO, bisISO, bundesland).filter((d) => einsatztage!.includes(d.date))
+      : gebuchteZuschlagstage(listSurchargeDays(vonISO, bisISO, bundesland), wochenendarbeit, feiertagsarbeit);
     const weekendDays = surchargeDays.filter((d) => d.kind !== 'feiertag').map((d) => `${d.label} – ${d.percent} %`);
     const holidayDays = surchargeDays.filter((d) => d.kind === 'feiertag').map((d) => `${d.label} – ${d.percent} %`);
     

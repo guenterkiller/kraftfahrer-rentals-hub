@@ -168,7 +168,7 @@ const handler = async (req: Request): Promise<Response> => {
         isUeberfuehrung: tarif?.tarif === 'ueberfuehrung',
         weekendHolidayAffected: affected,
         wochenendarbeit: !tarifOhneZuschlaege(tarif?.tarif) && wochenendarbeitGebucht(anforderungen),
-        feiertage: tarifOhneZuschlaege(tarif?.tarif) || !einsatzbeginn ? [] : gebuchteFeiertage(einsatzbeginn, einsatzende || einsatzbeginn, mitWochenende, mitFeiertagen, bundesland),
+        feiertage: tarifOhneZuschlaege(tarif?.tarif) || !einsatzbeginn ? [] : gebuchteFeiertage(einsatzbeginn, einsatzende || einsatzbeginn, mitWochenende, mitFeiertagen, bundesland, (kosten_uebersicht as { basis?: { tage?: string[] } } | null)?.basis?.tage),
         weekendHolidayAcknowledged: acknowledged,
         tarif: tarif,
         surchargeDays: surcharge_days,

@@ -101,6 +101,10 @@ export interface KalkulationsBasis {
   feiertageNichtBerechnet: string[];
   /** Ausdrücklich angefragte und berechnete Samstage, Sonntage und Feiertage. */
   zusatztage: string[];
+  /** Einzeln im Kalender ausgewählte Einsatztage (ISO); fehlt bei Anfragen ohne Tagesauswahl. */
+  tage?: string[];
+  /** Vom Besteller abgewählte reguläre Werktage (nur mit Tagesauswahl). */
+  werktageAbgewaehlt?: string[];
 }
 
 const TAGESSATZ: Record<string, number> = {
@@ -199,6 +203,11 @@ export interface KostenOptionen {
   feiertagsarbeit?: boolean;
   /** Bundesland des Einsatzortes (Kürzel); ohne Angabe nur bundesweite Feiertage. */
   bundesland?: string | null;
+  /**
+   * Einzeln im Kalender ausgewählte Einsatztage (ISO). Mit Angabe zählt ausschließlich diese Auswahl
+   * (auch Samstage, Sonntage, Feiertage und abgewählte Werktage); die beiden Schalter oben sind dann ohne Wirkung.
+   */
+  einsatztage?: string[] | null;
 }
 
 export const formatEuro = (v: number): string =>
@@ -206,6 +215,28 @@ export const formatEuro = (v: number): string =>
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoOf = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const WOCHENTAG_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const tagLabel = (d: Date) => `${WOCHENTAG_KURZ[d.getUTCDay()]}, ${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
+
+/** Höchste Zahl von Kalendertagen, für die eine Einzeltagesauswahl angenommen wird. */
+export const EINSATZTAGE_AUSWAHL_MAX = 400;
+
+/** Alle Kalendertage eines Zeitraums (ISO, inklusiv); leer bei ungültigem oder zu langem Zeitraum. */
+export const kalenderTage = (startISO: string, endISO: string): string[] => {
+  const start = Date.parse(`${startISO}T00:00:00Z`);
+  const end = Date.parse(`${(endISO || startISO)}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+  if ((end - start) / 86400000 + 1 > EINSATZTAGE_AUSWAHL_MAX) return [];
+  const tage: string[] = [];
+  for (let t = start; t <= end; t += 86400000) tage.push(isoOf(new Date(t)));
+  return tage;
+};
+
+/** Vorauswahl des Kalenders: Montag–Freitag ohne gesetzliche Feiertage am Einsatzort. */
+export const standardEinsatztage = (startISO: string, endISO: string, bundesland?: string | null): string[] => {
+  const frei = new Set(listSurchargeDays(startISO, endISO || startISO, bundeslandKuerzel(bundesland)).map((d) => d.date));
+  return kalenderTage(startISO, endISO).filter((d) => !frei.has(d));
+};
 
 /**
  * Berechnet die Vorkalkulation für einen Einsatzzeitraum (ISO-Daten, inklusiv).
@@ -234,6 +265,11 @@ export const berechneKostenUebersicht = (
   const bundesland = bundeslandKuerzel(optionen.bundesland);
   const istEvent = tarifKey === 'event';
   const zuschlagsfrei = tarifOhneZuschlaege(tarifKey);
+  const auswahl = !istEvent && Array.isArray(optionen.einsatztage) ? new Set(optionen.einsatztage.map(String)) : null;
+  const gewaehlt: string[] = [];
+  const abgewaehlt: string[] = [];
+  let auswahlWochenende = false;
+  let auswahlFeiertag = false;
   const freieTage = new Map(listSurchargeDays(startISO, endISO || startISO, bundesland).map((d) => [d.date, d]));
   const basis: KalkulationsBasis = {
     bundesland, kalendertage: 0, einsatztage: 0, wochenendarbeit, feiertagsarbeit, feiertageNichtBerechnet: [], zusatztage: [],
@@ -247,7 +283,19 @@ export const berechneKostenUebersicht = (
     const dateISO = isoOf(d);
     basis.kalendertage += 1;
     const frei = istEvent ? undefined : freieTage.get(dateISO);
-    if (frei) {
+    if (auswahl) {
+      // Einzeltagesauswahl: es zählt nur, was der Besteller im Kalender ausgewählt hat.
+      if (!auswahl.has(dateISO)) {
+        if (!frei) abgewaehlt.push(tagLabel(d));
+        else if (frei.kind === 'feiertag' && !istWochenendDatum(dateISO)) basis.feiertageNichtBerechnet.push(frei.label);
+        continue;
+      }
+      gewaehlt.push(dateISO);
+      if (frei) {
+        basis.zusatztage.push(frei.label);
+        if (frei.kind === 'feiertag') auswahlFeiertag = true; else auswahlWochenende = true;
+      }
+    } else if (frei) {
       const gebucht = frei.kind === 'feiertag' ? feiertagsarbeit : wochenendarbeit;
       if (!gebucht) {
         if (frei.kind === 'feiertag' && !istWochenendDatum(dateISO)) basis.feiertageNichtBerechnet.push(frei.label);
@@ -264,6 +312,13 @@ export const berechneKostenUebersicht = (
     } else {
       normalTage += 1;
     }
+  }
+
+  if (auswahl) {
+    basis.wochenendarbeit = auswahlWochenende;
+    basis.feiertagsarbeit = auswahlFeiertag;
+    basis.tage = gewaehlt;
+    basis.werktageAbgewaehlt = abgewaehlt;
   }
 
   if (tarifKey === 'fernfahrer') {
@@ -362,9 +417,13 @@ export const EINSATZBESTAETIGUNG_TEXT =
 /** Gesetzliche Feiertage, die auf tatsächlich angefragte Einsatztage fallen (Sa/So nur mit Wochenendarbeit; neue Anfragen: nur mit Feiertagsarbeit). */
 export const gebuchteFeiertage = (
   startISO: string, endISO: string, wochenendarbeit: boolean, feiertagsarbeit = true, bundesland?: string | null,
+  /** Einzeltagesauswahl (ISO): mit Angabe zählen nur die ausgewählten Feiertage. */
+  tage?: string[] | null,
 ): string[] =>
   startISO
-    ? gebuchteZuschlagstage(listSurchargeDays(startISO, endISO || startISO, bundesland), wochenendarbeit, feiertagsarbeit)
+    ? (Array.isArray(tage)
+        ? listSurchargeDays(startISO, endISO || startISO, bundesland).filter((t) => tage.includes(t.date))
+        : gebuchteZuschlagstage(listSurchargeDays(startISO, endISO || startISO, bundesland), wochenendarbeit, feiertagsarbeit))
         .filter((t) => t.kind === 'feiertag').map((t) => t.label)
     : [];
 
@@ -383,11 +442,15 @@ export const zuschlagHinweis = (wochenendarbeit: boolean, feiertage: string[]): 
 /** Kundensichtbare Berechnungsgrundlage der Vorkalkulation (Formular und Eingangsbestätigung wortgleich). */
 export const einsatztageHinweis = (b: KalkulationsBasis): string => {
   const land = b.bundesland ? BUNDESLAENDER[b.bundesland] : null;
-  const teile = [
+  const mitAuswahl = Array.isArray(b.tage);
+  const teile = mitAuswahl ? [
+    `Berechnungsgrundlage: ${b.einsatztage} ${b.einsatztage === 1 ? 'ausgewählter abrechenbarer Einsatztag' : 'ausgewählte abrechenbare Einsatztage'} (Kalenderzeitraum: ${b.kalendertage} ${b.kalendertage === 1 ? 'Tag' : 'Tage'}). Vorausgewählt sind Montag–Freitag ohne gesetzliche Feiertage; Samstage, Sonntage und Feiertage zählen nur, wenn sie einzeln ausgewählt sind.`,
+  ] : [
     `Berechnungsgrundlage: ${b.einsatztage} ${b.einsatztage === 1 ? 'abrechenbarer Einsatztag' : 'abrechenbare Einsatztage'} im angefragten Zeitraum von ${b.kalendertage} ${b.kalendertage === 1 ? 'Kalendertag' : 'Kalendertagen'} (Montag–Freitag ohne gesetzliche Feiertage; Samstage, Sonntage und Feiertage nur auf ausdrückliche Anfrage).`,
   ];
-  if (b.feiertageNichtBerechnet.length) teile.push(`Nicht berechnete Feiertage: ${b.feiertageNichtBerechnet.join(', ')}.`);
-  if (b.zusatztage.length) teile.push(`Ausdrücklich angefragte zusätzliche Einsatztage: ${b.zusatztage.join(', ')}.`);
+  if (b.feiertageNichtBerechnet.length) teile.push(`${mitAuswahl ? 'Nicht ausgewählte Feiertage' : 'Nicht berechnete Feiertage'}: ${b.feiertageNichtBerechnet.join(', ')}.`);
+  if (b.werktageAbgewaehlt?.length) teile.push(`Abgewählte Werktage: ${b.werktageAbgewaehlt.join(', ')}.`);
+  if (b.zusatztage.length) teile.push(`${mitAuswahl ? 'Einzeln ausgewählte' : 'Ausdrücklich angefragte'} zusätzliche Einsatztage: ${b.zusatztage.join(', ')}.`);
   teile.push(land
     ? `Feiertage laut angegebenem Bundesland des Einsatzortes: ${land}.`
     : 'Ohne Bundesland sind nur bundesweite Feiertage berücksichtigt; regionale Feiertage werden vor Auftragserteilung geprüft.');

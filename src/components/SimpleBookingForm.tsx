@@ -18,9 +18,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
 import { PWAInstallSuccessBox } from "@/components/PWAInstallSuccessBox";
-import { analyzeWeekendHoliday, BUNDESLAENDER } from "@/lib/germanHolidays";
+import { analyzeWeekendHoliday, listSurchargeDays, BUNDESLAENDER } from "@/lib/germanHolidays";
+import EinsatztageKalender from "@/components/EinsatztageKalender";
 import {
   berechneKostenUebersicht,
+  kalenderTage,
+  standardEinsatztage,
   tarifOhneZuschlaege,
   FERNFAHRER_PREIS_HINWEIS,
   einsatztageHinweis,
@@ -65,8 +68,10 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
   const [craneRequired, setCraneRequired] = useState(false);
   const [longDistance, setLongDistance] = useState(false);
   const [nightShift, setNightShift] = useState(false);
-  const [weekendWork, setWeekendWork] = useState(false);
-  const [feiertagsarbeit, setFeiertagsarbeit] = useState(false);
+  // Haken „Wochenendarbeit“ nur noch bei Eventtarif und Überführung (dort ohne Tagesauswahl).
+  const [weekendWorkHaken, setWeekendWorkHaken] = useState(false);
+  // Im Kalender einzeln an- oder abgewählte Tage (ISO → gewählt); ohne Eintrag gilt die Vorauswahl Mo–Fr ohne Feiertag.
+  const [tagAuswahl, setTagAuswahl] = useState<Record<string, boolean>>({});
   const [bundesland, setBundesland] = useState('');
   const [heavyLift, setHeavyLift] = useState(false);
   const [specialLicense, setSpecialLicense] = useState(false);
@@ -93,19 +98,6 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
   const [unterkunftObergrenze, setUnterkunftObergrenze] = useState('');
   const { toast } = useToast();
 
-  // Wochenend-/Feiertagsprüfung für den gewählten Einsatzzeitraum
-  // Sa/So zählen nur bei ausdrücklich gewählter Wochenendarbeit (nie aus dem bloßen Zeitraum).
-  // Feiertage nur bei ausdrücklich gewählten Feiertagseinsätzen; Bundesland aus der Auswahl, nie aus PLZ/Ort abgeleitet.
-  const weekendHolidayKalender = analyzeWeekendHoliday(einsatzbeginn, einsatzende, bundesland);
-  const feiertagsarbeitAktiv = feiertagsarbeit && weekendHolidayKalender.holidays.length > 0;
-  const weekendHolidayRaw = {
-    ...weekendHolidayKalender,
-    hasSaturday: weekendWork && weekendHolidayKalender.hasSaturday,
-    hasSunday: weekendWork && weekendHolidayKalender.hasSunday,
-    holidays: feiertagsarbeitAktiv ? weekendHolidayKalender.holidays : [],
-    affected: (weekendWork && (weekendHolidayKalender.hasSaturday || weekendHolidayKalender.hasSunday)) || feiertagsarbeitAktiv,
-  };
-
   // Tarifzuordnung ausschließlich anhand der vom Besteller gewählten Tarifkarte
   const tarif = resolveTarif({
     kategorie: fahrzeugtyp,
@@ -125,6 +117,24 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
   const isEventTarif = !isUeberfuehrung && tarif.tarif === 'event';
   // 489-€-Tarife (Baumaschine/Spezialfahrzeuge und Event): Hotel stellt und bezahlt immer der Auftraggeber.
   const hotelDurchAuftraggeber = !isUeberfuehrung && (tarif.tarif === 'event' || tarif.tarif === 'baumaschine');
+  // Einzeltagesauswahl: vorausgewählt sind Mo–Fr ohne gesetzliche Feiertage am Einsatzort (Bundesland aus der Auswahl,
+  // nie aus PLZ/Ort abgeleitet). Samstage, Sonntage und Feiertage zählen nur, wenn sie einzeln angeklickt sind.
+  // Eventtarif (jeder Kalendertag) und Überführung bleiben ohne Tagesauswahl.
+  const zeitraumTage = !isUeberfuehrung && !isEventTarif ? kalenderTage(einsatzbeginn, einsatzende) : [];
+  const kalenderAktiv = zeitraumTage.length > 0;
+  const standardTage = new Set(kalenderAktiv ? standardEinsatztage(einsatzbeginn, einsatzende, bundesland) : []);
+  const gewaehlteTage = zeitraumTage.filter((d) => tagAuswahl[d] ?? standardTage.has(d));
+  const gewaehlteFreieTage = kalenderAktiv
+    ? listSurchargeDays(einsatzbeginn, einsatzende, bundesland).filter((d) => gewaehlteTage.includes(d.date))
+    : [];
+  const weekendWork = kalenderAktiv ? gewaehlteFreieTage.some((d) => d.kind !== 'feiertag') : weekendWorkHaken;
+  const feiertagsarbeitAktiv = gewaehlteFreieTage.some((d) => d.kind === 'feiertag');
+  const weekendHolidayKalender = analyzeWeekendHoliday(einsatzbeginn, einsatzende, bundesland);
+  const weekendHolidayRaw = {
+    affected: kalenderAktiv
+      ? gewaehlteFreieTage.length > 0
+      : weekendWorkHaken && (weekendHolidayKalender.hasSaturday || weekendHolidayKalender.hasSunday),
+  };
   // Fernfahrer-Pauschale: ebenfalls keine Wochenend-/Feiertagszuschläge.
   const weekendHoliday = tarifOhneZuschlaege(isUeberfuehrung ? '' : tarif.tarif) ? { ...weekendHolidayRaw, affected: false } : weekendHolidayRaw;
 
@@ -133,8 +143,8 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
   const obergrenzeFehler = unterkunftObergrenze.trim() !== '' && !obergrenzeValid;
 
   // Unverbindliche Vorkalkulation aus Tarif und Einsatzzeitraum
-  const zuschlagHinweisText = zuschlagHinweis(weekendWork, gebuchteFeiertage(einsatzbeginn, einsatzende, weekendWork, feiertagsarbeitAktiv, bundesland));
-  const kostenUebersicht = berechneKostenUebersicht(tarif.tarif, einsatzbeginn, einsatzende, { wochenendarbeit: weekendWork, feiertagsarbeit: feiertagsarbeitAktiv, bundesland });
+  const zuschlagHinweisText = zuschlagHinweis(weekendWork, gebuchteFeiertage(einsatzbeginn, einsatzende, weekendWork, feiertagsarbeitAktiv, bundesland, kalenderAktiv ? gewaehlteTage : null));
+  const kostenUebersicht = berechneKostenUebersicht(tarif.tarif, einsatzbeginn, einsatzende, { wochenendarbeit: weekendWork, feiertagsarbeit: feiertagsarbeitAktiv, bundesland, einsatztage: kalenderAktiv ? gewaehlteTage : null });
 
   // Hinweis, wenn Rechnungsempfänger identisch mit Ansprechpartner ist
   const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -191,6 +201,11 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
       setLoading(false); setSubmitted(false);
       return;
     }
+    if (kalenderAktiv && gewaehlteTage.length === 0) {
+      toast({ title: "Bitte mindestens einen Einsatztag im Kalender auswählen", variant: "destructive" });
+      setLoading(false); setSubmitted(false);
+      return;
+    }
     const einsatzdauerString = buildEinsatzdauer(einsatzbeginn, einsatzende);
 
     // Unterkunftsauswahl: Pflicht bei relevanten Tarifen, Obergrenze Pflicht bei Fahrer-Organisation
@@ -236,6 +251,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
         einsatz_bundesland: bundesland || undefined,
         einsatzbeginn: einsatzbeginn,
         einsatzende: einsatzende,
+        einsatztage: kalenderAktiv ? gewaehlteTage : undefined,
         einsatzdauer: einsatzdauerString,
         leistung: isUeberfuehrung ? 'ueberfuehrung' : undefined,
         fahrzeugtyp: isUeberfuehrung ? UEBERFUEHRUNG_LABEL : fahrzeugtyp === 'Baumaschinenführer / Mischmeister' && bauTaetigkeit
@@ -367,7 +383,8 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
       setCraneRequired(false);
       setLongDistance(false);
       setNightShift(false);
-      setWeekendWork(false);
+      setWeekendWorkHaken(false);
+      setTagAuswahl({});
       setHeavyLift(false);
       setSpecialLicense(false);
       setConstructionSite(false);
@@ -636,7 +653,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                     <select
                       id="einsatz-bundesland"
                       value={bundesland}
-                      onChange={(e) => setBundesland(e.target.value)}
+                      onChange={(e) => { setBundesland(e.target.value); setTagAuswahl({}); }}
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     >
                       <option value="">Bitte wählen (für regionale Feiertage)</option>
@@ -680,11 +697,30 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {einsatzbeginn && einsatzende
-                        ? buildEinsatzdauer(einsatzbeginn, einsatzende)
+                        ? (kalenderAktiv ? `Zeitraum vom ${formatDE(einsatzbeginn)} bis ${formatDE(einsatzende)}` : buildEinsatzdauer(einsatzbeginn, einsatzende))
                         : 'Bei eintägigem Einsatz: gleiches Datum wählen'}
                     </p>
                   </div>
                 </div>
+
+                {kalenderAktiv && (
+                  <div className="rounded-lg border border-border p-3 sm:p-4 min-w-0" data-testid="einsatztage-kalender">
+                    <p className="text-base font-semibold" aria-live="polite" data-testid="einsatztage-anzahl">
+                      {gewaehlteTage.length} {gewaehlteTage.length === 1 ? 'ausgewählter abrechenbarer Einsatztag' : 'ausgewählte abrechenbare Einsatztage'}
+                    </p>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      Kalenderzeitraum {formatDE(einsatzbeginn)} bis {formatDE(einsatzende)}. Jeden Tag können Sie einzeln an- oder abwählen. Vorausgewählt sind Montag–Freitag ohne gesetzliche Feiertage; Samstage, Sonntage und Feiertage werden nur berechnet, wenn Sie sie anklicken.
+                      {bundesland ? '' : ' Ohne Bundesland sind nur bundesweite Feiertage markiert.'}
+                    </p>
+                    <EinsatztageKalender
+                      start={einsatzbeginn}
+                      end={einsatzende}
+                      bundesland={bundesland}
+                      selected={gewaehlteTage}
+                      onToggle={(iso) => setTagAuswahl((p) => ({ ...p, [iso]: !(p[iso] ?? standardTage.has(iso)) }))}
+                    />
+                  </div>
+                )}
 
                 <fieldset className="min-w-0">
                   <legend className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Benötigter Fahrertyp / Qualifikation *</legend>
@@ -900,23 +936,14 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
                       />
                       <Label htmlFor="nacht">Nachtschicht möglich</Label>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <Checkbox 
-                        id="weekend" 
-                        checked={weekendWork}
-                        onCheckedChange={(checked) => setWeekendWork(checked as boolean)}
-                      />
-                      <Label htmlFor="weekend">Wochenendarbeit erforderlich</Label>
-                    </div>
-                    {!isUeberfuehrung && !isEventTarif && weekendHolidayKalender.holidays.length > 0 && (
-                      <div className="flex items-start space-x-2">
+                    {(isUeberfuehrung || isEventTarif) && (
+                      <div className="flex items-center space-x-2">
                         <Checkbox
-                          id="feiertagsarbeit"
-                          checked={feiertagsarbeit}
-                          onCheckedChange={(checked) => setFeiertagsarbeit(checked as boolean)}
-                          className="mt-0.5"
+                          id="weekend"
+                          checked={weekendWorkHaken}
+                          onCheckedChange={(checked) => setWeekendWorkHaken(checked as boolean)}
                         />
-                        <Label htmlFor="feiertagsarbeit">Einsatz auch an gesetzlichen Feiertagen erforderlich: {weekendHolidayKalender.holidays.join(', ')}</Label>
+                        <Label htmlFor="weekend">Wochenendarbeit erforderlich</Label>
                       </div>
                     )}
                     <div className="flex items-center space-x-2">
