@@ -792,7 +792,7 @@ export function AdminAssignmentDialog({
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">
               {autoCommissionPct !== null
-                ? "Automatisch festgelegt: 20 % nur für Positionen des CE-Tagestarifs 349,00 €, alle anderen Tarife 25 % (CE-Wochenpreis einschließlich Resttagen, Fernfahrer, Spezialfahrzeuge/Baumaschinen, Event, Überführung); früher eingegangene Aufträge unverändert. "
+                ? "Automatisch festgelegt, ein Satz je Auftrag: LKW-Fahrer CE Tagestarif und CE-Wochenpreis 20 % (alle Positionen einschließlich Zuschlägen), alle anderen Tarife 25 % (Fernfahrer, Spezialfahrzeuge/Baumaschinen, Event, Überführung); früher eingegangene Aufträge unverändert. "
                 : ""}Wird dem Fahrer im Vertragstext zur verbindlichen Annahme angezeigt.
             </p>
           </div>

@@ -24,13 +24,13 @@ export const COMMISSION_THRESHOLD_FROM = '2026-12-02T11:00:00Z';
 /** Kunden-Nettotarifpreis je Tarifeinheit (Einsatztag, Woche, Stunde), ab dem einschließlich 25 % statt 20 % gelten. */
 export const COMMISSION_THRESHOLD_CENTS = 45000;
 const STANDARD_UNIT_PRICE: Record<string, number> = { lkw_ce: 349, lkw_ce_woche: 1645, fernfahrer: 450 };
-/** Ab diesem Auftragseingang gelten 20 % ausschließlich für Positionen des 349-€-CE-Tagestarifs; der 329-€-Resttag gehört zum CE-Wochentarif (25 %). */
-export const CE_WOCHE_RESTTAG_FROM = '2026-12-10T18:32:00Z';
-const CE_TAGESTARIF_CENTS = 34900;
+/** Ab diesem Auftragseingang: ein Satz je Auftrag – CE-Tages- und CE-Wochentarif immer 20 % (alle Positionen), alle anderen Tarife 25 %. */
+export const EIN_SATZ_JE_AUFTRAG_FROM = '2026-12-10T18:37:00Z';
 
 /**
  * Provisionssatz je Tarifposition. Unbekannte Tarifart → null (nie geraten). Sondertarife (Baumaschine/Event/Überführung) immer 25 %.
- * Übrige Tarife: Tarifpreis netto je Einheit ab 450,00 € → 25 %, darunter 20 %; ohne Einzelpreis zählt der Standardpreis der Tarifart.
+ * Aufträge ab EIN_SATZ_JE_AUFTRAG_FROM (oder ohne Eingangsdatum): CE-Tag und CE-Woche immer 20 %, Fernfahrer immer 25 % – unabhängig vom Einzelpreis.
+ * Davor eingegangene Aufträge: Tarifpreis netto je Einheit ab 450,00 € → 25 %, darunter 20 %; ohne Einzelpreis zählt der Standardpreis der Tarifart.
  * Vor COMMISSION_THRESHOLD_FROM eingegangene Aufträge bleiben bei 20 % (keine rückwirkende Änderung).
  */
 export function commissionPctForTarif(tarifType: unknown, unitPriceNet?: unknown, jobCreatedAt?: unknown): 20 | 25 | null {
@@ -44,7 +44,7 @@ export function commissionPctForTarif(tarifType: unknown, unitPriceNet?: unknown
   if (Number.isFinite(created) && created < Date.parse(COMMISSION_THRESHOLD_FROM)) return 20;
   const price = Number(unitPriceNet);
   const cents = Math.round((Number.isFinite(price) && price > 0 ? price : STANDARD_UNIT_PRICE[key]) * 100);
-  if (key === 'lkw_ce_woche' && !(Number.isFinite(created) && created < Date.parse(CE_WOCHE_RESTTAG_FROM))) return cents === CE_TAGESTARIF_CENTS ? 20 : 25;
+  if (!(Number.isFinite(created) && created < Date.parse(EIN_SATZ_JE_AUFTRAG_FROM))) return key === 'fernfahrer' ? 25 : 20;
   return cents >= COMMISSION_THRESHOLD_CENTS ? 25 : 20;
 }
 
@@ -238,9 +238,8 @@ const positionPreis = (label: unknown): number | null => {
  * einzeln gebuchte Samstage (25 %), Sonntage und Feiertage (50 %; Feiertag am Samstag nur Feiertagszuschlag).
  * Deckt die Zuweisung alle gebuchten Tage ab, gelten die gespeicherten Positionen der Kundenkalkulation unverändert;
  * bei einem Teilzeitraum werden die Positionen für die darin gebuchten Tage nach demselben Tarif gebildet.
- * Provision je ursprünglicher Tarifposition (commissionPctForTarif), je Satz einmal centgenau: Positionen des CE-Wochentarifs
- * (Woche, Resttag) 25 %, Positionen zum 349-€-Tagestarif (auch als Zuschlagsbasis) 20 %. `pct` ist der Satz des gebuchten Tarifs,
- * `anteile` die Aufteilung je Satz. null = keine Buchungsgrundlage.
+ * Provision nach commissionPctForTarif: bei neuen Aufträgen ein Satz für den gesamten Auftrag (CE 20 %, Baumaschine 25 %), einmal centgenau.
+ * `anteile` trägt die Aufteilung nur für früher eingegangene Aufträge mit unterschiedlichen Positionssätzen. null = keine Buchungsgrundlage.
  */
 export function gebuchteVerguetung(job: Data, assignment: Data): GebuchteVerguetung | null {
   const tarif = String(job?.tarif_type ?? '');

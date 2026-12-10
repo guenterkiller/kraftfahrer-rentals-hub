@@ -12,7 +12,7 @@ const val = (lines: [string, string][], k: string) => lines.find(([l]) => l.star
 Deno.test('Provision nach Tarifart; Frontend identisch', () => {
   const all = ['lkw_ce', 'lkw_ce_woche', 'fernfahrer', 'baumaschine', 'event', 'Überführung', 'ueberfuehrung', 'pruefung', '', undefined];
   for (const t of ['lkw_ce', 'lkw_ce_woche', 'fernfahrer']) assertEquals(commissionPctForTarif(t, undefined, '2026-12-02T01:14:00Z'), 20);
-  assertEquals(['lkw_ce', 'lkw_ce_woche', 'fernfahrer'].map((t) => commissionPctForTarif(t)), [20, 25, 25]);
+  assertEquals(['lkw_ce', 'lkw_ce_woche', 'fernfahrer'].map((t) => commissionPctForTarif(t)), [20, 20, 25]);
   for (const t of ['baumaschine', 'event', 'Überführung', 'ueberfuehrung']) assertEquals(commissionPctForTarif(t), 25);
   assertEquals(commissionPctForTarif('pruefung'), null);
   // Gleichheit mit dem Frontend: textgleicher Spiegel, geprüft in src/lib/__tests__/driverOfferRemuneration.test.ts.
@@ -116,18 +116,18 @@ Deno.test('Neue Buchung mit Tagesauswahl: Angebotskopie und verbindliche Fahrerm
   if (buchungTarifError(job, assignment) !== null) throw new Error('Zuweisung nach Buchung muss zulässig sein');
   const snap = createOfferSnapshot(job, assignment);
   const value = (start: string) => snap.job_lines!.find(([l]) => l.startsWith(start))?.[1];
-  if (snap.binding_allowed !== true || snap.commission_pct !== 25) throw new Error(`Angebot: ${snap.binding_allowed} / ${snap.commission_pct}`);
-  if (value('Verbleibende Nettovergütung') !== '1.582,75 €') throw new Error(`Netto: ${value('Verbleibende Nettovergütung')}`);
-  if (value('Vermittlungsprovision') !== '25 % / 20 % je Tarifposition = 498,50 € netto') throw new Error(`Provision: ${value('Vermittlungsprovision')}`);
+  if (snap.binding_allowed !== true || snap.commission_pct !== 20) throw new Error(`Angebot: ${snap.binding_allowed} / ${snap.commission_pct}`);
+  if (value('Verbleibende Nettovergütung') !== '1.665,00 €') throw new Error(`Netto: ${value('Verbleibende Nettovergütung')}`);
+  if (value('Vermittlungsprovision') !== '20 % = 416,25 € netto') throw new Error(`Provision: ${value('Vermittlungsprovision')}`);
   if (/329,00/.test(value('Vereinbarter Satz netto') ?? '')) throw new Error('Tagesanteil darf nicht als Satz erscheinen');
   const mail = renderDriverCompensationBox(snap.job_lines!, true, true);
-  if (mail.split('1.582,75').length !== 2) throw new Error('Netto muss genau einmal in der Fahrermail stehen');
-  for (const verboten of ['2.081,25', '1.645,00', '498,50', '411,25', '87,25', '20 %', '25 %', 'Vermittlungsprovision']) if (mail.includes(verboten)) throw new Error(`Fahrermail enthält ${verboten}`);
+  if (mail.split('1.665,00').length !== 2) throw new Error('Netto muss genau einmal in der Fahrermail stehen');
+  for (const verboten of ['2.081,25', '1.645,00', '416,25', '20 %', '25 %', 'Vermittlungsprovision']) if (mail.includes(verboten)) throw new Error(`Fahrermail enthält ${verboten}`);
   // Unverbindliche Erstanfrage aus derselben Kundenkalkulation: identisches Fahrer-Netto.
   const { interestRemuneration } = await import('./driver-job-offers.ts');
   const erst = interestRemuneration({ ...job, besonderheiten: 'Wochenendarbeit', tarif_netto: 1645, tarif_unit: 'je Woche' });
-  if (!erst.ok || erst.driverNetCents !== 158275) throw new Error(`Erstanfrage weicht ab: ${JSON.stringify(erst)}`);
-  // Vertrags-PDF-Zeilen: Aufteilung je Tarifposition dokumentiert.
-  if (value('Vermittlungsprovision je Tarifposition') !== '25 % auf 1.645,00 € = 411,25 €; 20 % auf 436,25 € = 87,25 €') throw new Error('Aufteilung je Tarifposition fehlt');
+  if (!erst.ok || erst.driverNetCents !== 166500) throw new Error(`Erstanfrage weicht ab: ${JSON.stringify(erst)}`);
+  // Ein Satz je Auftrag: keine Aufteilungszeile.
+  if (value('Vermittlungsprovision je Tarifposition') !== undefined) throw new Error('CE-Auftrag darf keine gemischten Sätze ausweisen');
   if (!mail.includes('6 vom Auftraggeber im Buchungskalender gebuchte Einsatztage') || !mail.includes('19.12.2026')) throw new Error('Gebuchte Tage fehlen in der Fahrermail');
 });
