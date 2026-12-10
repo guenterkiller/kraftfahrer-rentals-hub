@@ -1,4 +1,5 @@
 // Verbindliche Fahrerannahme (purpose = 'binding') – getrennt vom Interessens-Ablauf.
+import { leistungsberichtAttachment } from "../_shared/leistungsbericht.ts";
 import { EVENT_ZUSCHLAG_TEXT } from "../_shared/driver-offer-remuneration.ts";
 import { Resend } from "https://esm.sh/resend@4.0.0";
 import {
@@ -206,7 +207,7 @@ export async function handleBinding(ctx: Ctx): Promise<Response> {
       const { data: m, error: mErr } = await resend.emails.send({
         from: "Fahrerexpress-Agentur <info@kraftfahrer-mieten.com>",
         to: [driver.email], bcc: [AGENCY], subject, html,
-        attachments: [{ filename: `Annahmebestaetigung-${assignment.id.slice(0, 8)}.pdf`, content: b64 }],
+        attachments: [{ filename: `Annahmebestaetigung-${assignment.id.slice(0, 8)}.pdf`, content: b64 }, leistungsberichtAttachment()],
       });
       await supabase.from("email_log").insert({
         job_id: assignment.job_id, assignment_id: assignment.id, recipient: driver.email, subject,

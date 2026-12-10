@@ -1462,6 +1462,28 @@ const FahrerRegistrierung = () => {
               </CardContent>
             </Card>
 
+            {/* Leistungsbericht zum Herunterladen */}
+            <Card className="mt-8">
+              <CardHeader>
+                <CardTitle className="text-xl">Leistungsbericht zum Herunterladen</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Formular für Fahrer, die von uns einen Auftrag erhalten haben (PDF, digital ausfüllbar).
+                </p>
+                <a
+                  href="/downloads/Fahrerexpress-Leistungsbericht.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download="Fahrerexpress-Leistungsbericht.pdf"
+                  className={buttonVariants({ variant: "default" }) + " w-full sm:w-auto"}
+                >
+                  <FileText className="h-4 w-4 mr-2" aria-hidden="true" />
+                  Leistungsbericht herunterladen (PDF)
+                </a>
+              </CardContent>
+            </Card>
+
             {/* FAQ Section */}
             <Card className="mt-8">
               <CardHeader>

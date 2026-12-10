@@ -1,3 +1,4 @@
+import { leistungsberichtAttachment } from '../_shared/leistungsbericht.ts';
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from "npm:resend@2.0.0";
 import { 
@@ -216,6 +217,7 @@ serve(async (req) => {
       bcc: ['info@kraftfahrer-mieten.com'],
       subject: emailSubject,
       html: emailContent,
+      attachments: [leistungsberichtAttachment()],
     };
     const emailResult = await resend.fetchRequest<{ id: string }>('/emails', { method: 'POST', headers, body: JSON.stringify(payload) });
     delivery = interpretSendResult(emailResult);

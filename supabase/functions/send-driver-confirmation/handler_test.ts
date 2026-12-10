@@ -50,6 +50,8 @@ for (const scenario of ['new', 'sent', 'accepted', 'error', 'no-id', 'snapshot-e
       assertEquals(inserts.filter(i => i.table === 'assignment_invites').length, ['sent','accepted','retry','retry-error','expired','declined','missing-rate','missing-units','missing-place','unconfirmed-place','legacy-retry'].includes(scenario) ? 0 : 1);
       if (sends.length) {
         assertEquals(sends[0].to, ['driver@example.invalid']);
+        assertEquals(sends[0].attachments.map((a: any) => a.filename), ['Fahrerexpress-Leistungsbericht.pdf']);
+        assert(atob(sends[0].attachments[0].content).startsWith('%PDF-'));
         const snapshot = inserts.find(i => i.table === 'assignment_invites')?.value.offer_snapshot;
         if (scenario.startsWith('retry')) {
           assert(sends[0].html.includes('UNCHANGED-TOKEN'));
