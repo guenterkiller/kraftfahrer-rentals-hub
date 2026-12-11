@@ -171,12 +171,14 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
     return `${d}.${m}.${y}`;
   };
 
-  const buildEinsatzdauer = (start: string, end: string): string => {
+  const buildEinsatzdauer = (start: string, end: string, abrechenbar: number | null = null): string => {
     if (!start || !end) return '';
     if (start === end) return '1 Einsatztag';
     const sd = new Date(start);
     const ed = new Date(end);
     const days = Math.round((ed.getTime() - sd.getTime()) / 86400000) + 1;
+    // Neue Kalenderbuchungen: Kalenderzeitraum und ausgewählte abrechenbare Tage getrennt benennen (Zahl aus der Kalkulationsbasis).
+    if (abrechenbar !== null) return `vom ${formatDE(start)} bis ${formatDE(end)} (Kalenderzeitraum: ${days} Tage, davon ${abrechenbar} ${abrechenbar === 1 ? 'ausgewählter abrechenbarer Einsatztag' : 'ausgewählte abrechenbare Einsatztage'})`;
     return `vom ${formatDE(start)} bis ${formatDE(end)} (${days} Kalendertage)`;
   };
 
@@ -206,7 +208,7 @@ const SimpleBookingForm = ({ variant = 'standard' }: SimpleBookingFormProps = {}
       setLoading(false); setSubmitted(false);
       return;
     }
-    const einsatzdauerString = buildEinsatzdauer(einsatzbeginn, einsatzende);
+    const einsatzdauerString = buildEinsatzdauer(einsatzbeginn, einsatzende, kalenderAktiv && Array.isArray(kostenUebersicht.basis?.tage) ? kostenUebersicht.basis.einsatztage : null);
 
     // Unterkunftsauswahl: Pflicht bei relevanten Tarifen, Obergrenze Pflicht bei Fahrer-Organisation
     if (showUnterkunft && !unterkunftOption) {

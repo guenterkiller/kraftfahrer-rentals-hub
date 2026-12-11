@@ -70,7 +70,7 @@ const HeroSection = () => {
           </p>
           <Button
             size="sm"
-            className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all duration-300"
+            className="max-w-full h-auto min-h-9 py-2 whitespace-normal sm:whitespace-nowrap bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all duration-300"
             asChild
           >
             <Link to="/fahrer-registrierung">

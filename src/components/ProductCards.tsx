@@ -16,7 +16,7 @@ const ProductCards = () => {
       <div className="container mx-auto px-4">
         <div className="text-center mb-12 animate-fade-in">
           <Badge variant="secondary" className="mb-4">Transparent & Fair</Badge>
-          <h2 className="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
+          <h2 className="text-4xl max-[359px]:text-3xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
             Unsere Dienstleistungen & Preise
           </h2>
           <PreiskartenHinweis className="max-w-3xl mx-auto px-4 text-base" />

@@ -786,8 +786,8 @@ export function AdminAssignmentDialog({
             <Select disabled={autoCommissionPct !== null} value={String(selectedCommissionPct)} onValueChange={(v) => setCommissionPct(v as "20" | "25")}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="20">20 % – Tarifpreis unter 450,00 € netto je Einheit</SelectItem>
-                <SelectItem value="25">{jobData?.tarif_type === "event" ? "Agenturprovision Fahrerexpress (25 %) – Event-Tourneepauschale" : "25 % – Tarifpreis ab 450,00 € netto je Einheit / Sonderauftrag"}</SelectItem>
+                <SelectItem value="20">20 % – Tarif LKW-Fahrer CE (Tagespreis 349,00 € und Wochenpreis 1.645,00 €)</SelectItem>
+                <SelectItem value="25">{jobData?.tarif_type === "event" ? "Agenturprovision Fahrerexpress (25 %) – Event-Tourneepauschale" : "25 % – alle anderen Tarife (Fernfahrer, Baumaschinen/Spezialfahrzeuge, Überführung, Sonderauftrag)"}</SelectItem>
               </SelectContent>
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">

@@ -36,7 +36,7 @@ const TestimonialsSection = () => {
   return (
     <section className="py-16 bg-muted">
       <div className="container mx-auto px-4">
-        <h2 className="text-3xl font-bold text-center mb-4">Kundenbewertungen & Erfahrungen</h2>
+        <h2 className="text-3xl max-[359px]:text-2xl font-bold text-center mb-4">Kundenbewertungen & Erfahrungen</h2>
         <p className="text-center text-muted-foreground mb-12 max-w-2xl mx-auto">
           Vertrauen Sie auf die Erfahrungen unserer zufriedenen Auftraggeber
         </p>
