@@ -173,6 +173,9 @@ const Index = () => {
               <Link to="/showtruck-eventfahrer" className="text-primary hover:underline font-medium">
                 → Showtruck- &amp; Eventfahrer
               </Link>
+              <Link to="/fahrdienstleistungen-fuer-unternehmen" className="text-primary hover:underline font-medium">
+                → Alle Fahrdienstleistungen
+              </Link>
             </div>
           </div>
         </section>

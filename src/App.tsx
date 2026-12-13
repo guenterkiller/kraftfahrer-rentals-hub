@@ -43,6 +43,8 @@ const FlüssigbodenService = lazy(() => import("./pages/FlüssigbodenService"));
 const BegleitfahrzeugeBF3 = lazy(() => import("./pages/BegleitfahrzeugeBF3"));
 const BF3Ablauf = lazy(() => import("./pages/BF3Ablauf"));
 const PreiseUndAblauf = lazy(() => import("./pages/PreiseUndAblauf"));
+const Fahrdienstleistungen = lazy(() => import("./pages/Fahrdienstleistungen"));
+const FahrdienstSeite = lazy(() => import("./pages/FahrdienstSeite"));
 
 // Fahrer-Bereich (lazy)
 const FahrerRegistrierung = lazy(() => import("./pages/FahrerRegistrierung"));
@@ -165,6 +167,18 @@ const App = () => (
             <Route path="/preise-und-ablauf" element={<PreiseUndAblauf />} />
             <Route path="/bf3-ablauf-kosten" element={<BF3Ablauf />} />
             
+            {/* Ergänzende Leistungsseiten (Fahrerarten und Branchen) – rein öffentliche Informationsseiten */}
+            <Route path="/fahrdienstleistungen-fuer-unternehmen" element={<Fahrdienstleistungen />} />
+            <Route path="/ueberfuehrungsfahrer-nutzfahrzeuge" element={<FahrdienstSeite pfad="/ueberfuehrungsfahrer-nutzfahrzeuge" />} />
+            <Route path="/fahrer-fuer-miet-und-leasing-lkw" element={<FahrdienstSeite pfad="/fahrer-fuer-miet-und-leasing-lkw" />} />
+            <Route path="/spezialfahrzeug-fahrer" element={<FahrdienstSeite pfad="/spezialfahrzeug-fahrer" />} />
+            <Route path="/rangierfahrer-werksverkehr" element={<FahrdienstSeite pfad="/rangierfahrer-werksverkehr" />} />
+            <Route path="/fahrer-firmenfuhrpark" element={<FahrdienstSeite pfad="/fahrer-firmenfuhrpark" />} />
+            <Route path="/baustellen-lkw-fahrer" element={<FahrdienstSeite pfad="/baustellen-lkw-fahrer" />} />
+            <Route path="/saisonfahrer-lkw" element={<FahrdienstSeite pfad="/saisonfahrer-lkw" />} />
+            <Route path="/lkw-fahrer-europaweit" element={<FahrdienstSeite pfad="/lkw-fahrer-europaweit" />} />
+            <Route path="/fahrer-humanitaere-logistik" element={<FahrdienstSeite pfad="/fahrer-humanitaere-logistik" />} />
+
             {/* Fahrer-Bereich */}
             <Route path="/fahrer-registrierung" element={<FahrerRegistrierung />} />
             <Route path="/fahrer-werden" element={<Navigate to="/fahrer-registrierung" replace />} />

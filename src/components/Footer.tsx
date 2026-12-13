@@ -34,6 +34,11 @@ const Footer = () => {
                   Preise & Ablauf
                 </Link>
               </li>
+              <li>
+                <Link to="/fahrdienstleistungen-fuer-unternehmen" className="text-foreground underline decoration-muted-foreground/50 hover:text-primary hover:decoration-primary transition-colors">
+                  Alle Fahrdienstleistungen
+                </Link>
+              </li>
             </ul>
           </div>
 
