@@ -21,10 +21,10 @@ jobs:
       - name: package-lock.json passt zu package.json
         run: node scripts/check-lockfile.mjs
       - name: Lockfile- und Export-Schutztests (inkl. PowerShell)
-        run: node --test scripts/check-lockfile.test.mjs scripts/prerender-utils.test.mjs scripts/build-complete-dist.test.mjs
+        run: node --test scripts/check-lockfile.test.mjs scripts/prerender-utils.test.mjs scripts/build-complete-dist.test.mjs scripts/htaccess-routes.test.mjs
       - name: npm ci --legacy-peer-deps
         run: npm ci --legacy-peer-deps
-      - name: Build inkl. Prerender (22 Seiten)
+      - name: Build inkl. Prerender (alle Sitemap-Seiten)
         run: npm run build
       - name: Prerender-Validierung
         run: node scripts/validate-prerender.mjs dist

@@ -11,6 +11,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import PageLoader from "./components/PageLoader";
 import { usePrefetchRoutes } from "./hooks/usePrefetchRoutes";
 import AdminRoute from "./components/AdminRoute";
+import { FAHRDIENST_LADER } from "./lib/fahrdienstLader";
 
 // Critical path: Index page loaded synchronously for fast initial render
 import Index from "./pages/Index";
@@ -44,7 +45,20 @@ const BegleitfahrzeugeBF3 = lazy(() => import("./pages/BegleitfahrzeugeBF3"));
 const BF3Ablauf = lazy(() => import("./pages/BF3Ablauf"));
 const PreiseUndAblauf = lazy(() => import("./pages/PreiseUndAblauf"));
 const Fahrdienstleistungen = lazy(() => import("./pages/Fahrdienstleistungen"));
-const FahrdienstSeite = lazy(() => import("./pages/FahrdienstSeite"));
+// Je Leistungsseite ein eigenes Paket: Vorlage und Seitentext werden parallel geladen.
+const fahrdienstSeiten = Object.fromEntries(
+  Object.entries(FAHRDIENST_LADER).map(([pfad, ladeSeite]) => [
+    pfad,
+    lazy(async () => {
+      const [{ default: Vorlage }, { default: seite }] = await Promise.all([import("./pages/FahrdienstSeite"), ladeSeite()]);
+      return { default: () => <Vorlage seite={seite} /> };
+    }),
+  ]),
+);
+const FahrdienstSeite = ({ pfad }: { pfad: string }) => {
+  const Seite = fahrdienstSeiten[pfad];
+  return Seite ? <Seite /> : <NotFound />;
+};
 
 // Fahrer-Bereich (lazy)
 const FahrerRegistrierung = lazy(() => import("./pages/FahrerRegistrierung"));

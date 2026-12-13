@@ -3,30 +3,23 @@ import { CheckCircle, Info, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
-import NotFound from "./NotFound";
 import { useSEO } from "@/hooks/useSEO";
 import { BOOKING_LINK } from "@/lib/bookingNavigation";
-import { FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, findFahrdienstSeite, type FahrdienstSeite as Seite } from "@/lib/fahrdienstSeiten";
-
-import feuerwehr from "@/assets/fahrdienst-feuerwehr.webp";
-import abschlepp from "@/assets/fahrdienst-abschlepp.webp";
-import wohnmobil from "@/assets/fahrdienst-wohnmobil.webp";
-import renntransporter from "@/assets/fahrdienst-renntransporter.webp";
-import uewagen from "@/assets/fahrdienst-uewagen.webp";
-import hilfsgueter from "@/assets/fahrdienst-hilfsgueter.webp";
-import mobilkran from "@/assets/fahrdienst-mobilkran.webp";
-import tanksilo from "@/assets/fahrdienst-tanksilo.webp";
-
-const BILDER: Record<string, string> = { feuerwehr, abschlepp, wohnmobil, renntransporter, uewagen, hilfsgueter, mobilkran, tanksilo };
+import { FAHRDIENST_INDEX, FAHRDIENST_UEBERSICHT, type FahrdienstSeite as Seite } from "@/lib/fahrdienstSeiten";
 
 const BASE = "https://www.kraftfahrer-mieten.com";
 const linkClass = "text-primary underline underline-offset-2 hover:no-underline font-medium";
 
-const Inhalt = ({ seite }: { seite: Seite }) => {
+// Bildbreite im Layout: Inhaltsspalte max. 896 px, darunter Fensterbreite abzüglich 2 × 16 px Seitenrand.
+const BILD_SIZES = "(min-width: 928px) 896px, calc(100vw - 2rem)";
+
+const FahrdienstSeite = ({ seite }: { seite: Seite }) => {
   const url = `${BASE}${seite.pfad}`;
+  const vorschaubild = seite.abschnitte.find((a) => a.bild)?.bild?.src;
   useSEO({
     title: seite.title,
     description: seite.description,
+    ...(vorschaubild ? { ogImage: `${BASE}${vorschaubild}` } : {}),
     hreflang: { de: url, "x-default": url },
     breadcrumbs: [
       { name: "Startseite", url: BASE },
@@ -50,7 +43,7 @@ const Inhalt = ({ seite }: { seite: Seite }) => {
     },
   });
 
-  const weitere = FAHRDIENST_SEITEN.filter((s) => s.pfad !== seite.pfad);
+  const weitere = FAHRDIENST_INDEX.filter((s) => s.pfad !== seite.pfad);
 
   return (
     <div className="min-h-screen">
@@ -91,16 +84,18 @@ const Inhalt = ({ seite }: { seite: Seite }) => {
           <section key={a.titel} id={a.id} className={`py-10 px-4 scroll-mt-20 ${i % 2 === 1 ? "bg-muted/50" : ""}`}>
             <div className="max-w-4xl mx-auto">
               <h2 className="text-2xl md:text-3xl font-bold mb-4">{a.titel}</h2>
-              {a.bild && BILDER[a.bild.name] && (
+              {a.bild && (
                 <figure className="mb-6">
                   <img
-                    src={BILDER[a.bild.name]}
+                    src={a.bild.src}
+                    srcSet={a.bild.srcSet}
+                    sizes={BILD_SIZES}
                     alt={a.bild.alt}
                     width={1024}
                     height={683}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-auto rounded-lg border"
+                    className="w-full h-auto aspect-[1024/683] object-cover rounded-lg border bg-muted"
                   />
                   <figcaption className="text-xs text-muted-foreground mt-2">Symbolbild</figcaption>
                 </figure>
@@ -194,11 +189,6 @@ const Inhalt = ({ seite }: { seite: Seite }) => {
       <Footer />
     </div>
   );
-};
-
-const FahrdienstSeite = ({ pfad }: { pfad: string }) => {
-  const seite = findFahrdienstSeite(pfad);
-  return seite ? <Inhalt seite={seite} /> : <NotFound />;
 };
 
 export default FahrdienstSeite;

@@ -9,7 +9,7 @@
 - Contract-invitation overview paginates profile-joined rows, omits tokens and opens the driver dialog; invitation state is not acceptance. Why: identify invitations without exposing links.
 - Overnight-cost copy: mirrored modules; full notice only in admin booking mail. Why: short customer mails.
 - All sitemap URLs are prerendered after `vite build` into `dist/prerender/<route>.html` (home: `index.html`); the sitemap is authoritative. New service pages reuse booking, tariff texts and useSEO. Why: indexed HTML and isolated additions without changing booking or prices.
-- The prerender step must fail the build (exit 1) when it cannot produce every page. Why: a production upload must never ship landing pages that are only `<div id="root"></div>`.
+- Prerender must fail the build (exit 1) when a page is missing. Why: never ship landing pages that are only `<div id="root"></div>`.
 - Prerendered HTML reuses the built `index.html` head unchanged (tracking snippets exactly once) and only swaps in the useSEO-managed tags and the `#root` markup. Why: avoids duplicate tracking and keeps the head identical to the SPA.
 - Both public Apache configs must be byte-identical; IONOS packaging copies the authoritative one and validates the prerender dir without regenerating rewrites. Why: avoids lost routing/redirect loops.
 - Whole-job cancellation is handled only by the authenticated admin-cancel-job function, with a conditional status claim, assignment cancellation and final parent status readback before mail. Why: separates it from assignment dissolution and prevents duplicate clicks or assignment transitions from sending premature cancellations.
@@ -26,3 +26,4 @@
 - Event tariff (`tarif_type='event'`) comes only from the four exact event labels: overtime as a rate only (never in totals), no weekend/holiday surcharges, server-forced 25 %, binding acceptance only with fully computed pay (`bindingAcceptanceAllowed`). Why: other tariffs unchanged.
 - supabase/functions has its own AGENTS.md; read it before changing files there.
 - `src/lib/driverOfferRemuneration.ts` mirrors `_shared/driver-offer-remuneration.ts` (tested). Why: preview = stored v3.
+- Apache: unknown URLs get a real 404; each App.tsx route is prerendered, a 301 alias or in the SPA allow-list (`scripts/htaccess-routes.test.mjs`). Why: else status 404 on IONOS.

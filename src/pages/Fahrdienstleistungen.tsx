@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { useSEO } from "@/hooks/useSEO";
 import { BOOKING_LINK } from "@/lib/bookingNavigation";
-import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, SONDERFAELLE, UEBERSICHT_SEO } from "@/lib/fahrdienstSeiten";
+import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_INDEX, FAHRDIENST_UEBERSICHT, SONDERFAELLE, UEBERSICHT_SEO } from "@/lib/fahrdienstSeiten";
 
 const BASE = "https://www.kraftfahrer-mieten.com";
 const URL = `${BASE}${FAHRDIENST_UEBERSICHT}`;
@@ -76,7 +76,7 @@ const Fahrdienstleistungen = () => {
               Fahrzeugbewegungen, besondere Fahrzeugarten und Einsätze außerhalb des klassischen Speditionsgeschäfts.
             </p>
             <ul className="grid md:grid-cols-2 gap-4">
-              {FAHRDIENST_SEITEN.map((s) => (
+              {FAHRDIENST_INDEX.map((s) => (
                 <Karte key={s.pfad} pfad={s.pfad} titel={s.kurz} text={s.teaser} />
               ))}
             </ul>

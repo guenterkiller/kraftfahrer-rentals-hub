@@ -102,6 +102,7 @@ export default function ShowtruckEventfahrer() {
             <div className="flex flex-wrap gap-x-6 gap-y-3">
               <Link to="/lkw-fahrer-buchen" className="text-primary font-semibold underline">LKW-Fahrer CE</Link>
               <Link to="/baumaschinenfuehrer-buchen" className="text-primary font-semibold underline">Baumaschinenführer &amp; Spezialfahrzeuge</Link>
+              <Link to="/fahrer-motorsport-film-tv" className="text-primary font-semibold underline">Fahrer für Renntransporter und Ü-Wagen</Link>
             </div>
           </div>
         </section>

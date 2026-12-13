@@ -116,6 +116,11 @@ const ErsatzfahrerLkw = () => {
       title: "Preise & Ablauf",
       path: "/preise-und-ablauf",
       description: "Transparente Preisübersicht"
+    },
+    {
+      title: "Fahrer für den Firmenfuhrpark",
+      path: "/fahrer-firmenfuhrpark",
+      description: "Planbare Einsätze im eigenen Werkverkehr"
     }
   ];
 

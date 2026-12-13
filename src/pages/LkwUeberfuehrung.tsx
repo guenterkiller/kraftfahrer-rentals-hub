@@ -190,6 +190,12 @@ const LkwUeberfuehrung = () => {
                 <Link to="/lkw-fahrer-buchen" className="no-underline">LKW-Fahrer buchen</Link>
               </Button>
             </div>
+            <p className="text-sm text-muted-foreground mt-6">
+              Für besondere Fälle:{" "}
+              <Link to="/ueberfuehrungsfahrer-nutzfahrzeuge" className="text-primary underline font-medium">Überführungsfahrer für Handel, Hersteller und Werkstätten</Link>
+              {" · "}
+              <Link to="/sonderfahrzeuge-ueberfuehren" className="text-primary underline font-medium">Feuerwehrfahrzeuge, Bergefahrzeuge, Reisemobile und leere Busse überführen</Link>
+            </p>
           </div>
         </section>
 

@@ -102,6 +102,11 @@ const BaumaschinenfuehrerBuchen = () => {
       title: "Preise & Konditionen",
       path: "/preise-und-ablauf",
       description: "Alle Preise und Ablauf im Detail"
+    },
+    {
+      title: "LKW-Fahrer für Baustellen",
+      path: "/baustellen-lkw-fahrer",
+      description: "Kipper, Fahrmischer und Baustoffanlieferung"
     }
   ];
 

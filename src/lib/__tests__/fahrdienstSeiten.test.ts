@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, SONDERFAELLE, UEBERSICHT_SEO } from "../fahrdienstSeiten";
+import { readdirSync } from "node:fs";
+import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_INDEX, FAHRDIENST_UEBERSICHT, SONDERFAELLE, UEBERSICHT_SEO } from "../fahrdienstSeiten";
+import { FAHRDIENST_LADER } from "../fahrdienstLader";
+
+// Vollständige Seitentexte: je Seite ein eigenes Modul, hier über die Lader eingelesen.
+const FAHRDIENST_SEITEN = await Promise.all(Object.values(FAHRDIENST_LADER).map(async (lade) => (await lade()).default));
 
 const sitemap = readFileSync("public/sitemap.xml", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
@@ -14,7 +19,7 @@ describe("ergänzende Leistungsseiten", () => {
     for (const s of alle) {
       expect(s.title.length, s.pfad).toBeLessThanOrEqual(60);
       expect(s.description.length, s.pfad).toBeGreaterThanOrEqual(110);
-      expect(s.description.length, s.pfad).toBeLessThanOrEqual(175);
+      expect(s.description.length, s.pfad).toBeLessThanOrEqual(160);
     }
   });
 
@@ -43,12 +48,51 @@ describe("ergänzende Leistungsseiten", () => {
       expect(abschnitte.some((a) => a.pfad === f.pfad && a.id === f.anker), `${f.pfad}#${f.anker}`).toBe(true);
     }
     const bilder = abschnitte.filter((a) => a.bild);
-    expect(new Set(bilder.map((a) => a.bild!.name)).size).toBe(bilder.length);
-    const vorlage = readFileSync("src/pages/FahrdienstSeite.tsx", "utf8");
+    expect(new Set(bilder.map((a) => a.bild!.src)).size).toBe(bilder.length);
     for (const a of bilder) {
       expect(a.bild!.alt.length, a.titel).toBeGreaterThanOrEqual(40);
-      expect(vorlage, a.bild!.name).toContain(`fahrdienst-${a.bild!.name}.webp`);
+      // drei Breiten derselben Aufnahme, größte Fassung als Standardquelle
+      const breiten = a.bild!.srcSet.split(", ").map((q) => q.split(" "));
+      expect(breiten.map(([, w]) => w), a.titel).toEqual(["480w", "768w", "1024w"]);
+      expect(breiten[2][0], a.titel).toBe(a.bild!.src);
+      const motiv = a.bild!.src.match(/fahrdienst-([a-z]+)-1024/)?.[1];
+      for (const [datei] of breiten) expect(datei, a.titel).toContain(`fahrdienst-${motiv}-`);
     }
+    // keine ungenutzten Bilddateien: jede Datei gehört zu einem verwendeten Motiv
+    const dateien = readdirSync("src/assets").filter((d) => d.startsWith("fahrdienst-"));
+    expect(dateien.length).toBe(bilder.length * 3);
+    const vorlage = readFileSync("src/pages/FahrdienstSeite.tsx", "utf8");
+    for (const attribut of ["srcSet=", "sizes=", "width={1024}", "height={683}", 'loading="lazy"', 'decoding="async"']) expect(vorlage).toContain(attribut);
+  });
+
+  it("lädt je Seite nur den eigenen Text: Verzeichnis, Lader und Seitenmodule stimmen überein", () => {
+    expect(Object.keys(FAHRDIENST_LADER)).toEqual(FAHRDIENST_INDEX.map((s) => s.pfad));
+    expect(FAHRDIENST_SEITEN.map(({ pfad, kurz, teaser }) => ({ pfad, kurz, teaser }))).toEqual(FAHRDIENST_INDEX);
+    // Vorlage und Übersicht binden keine Seitentexte fest ein
+    for (const datei of ["src/pages/FahrdienstSeite.tsx", "src/pages/Fahrdienstleistungen.tsx", "src/lib/fahrdienstSeiten.ts"]) {
+      expect(readFileSync(datei, "utf8"), datei).not.toMatch(/from "(@\/lib|\.)\/fahrdienst\//);
+    }
+  });
+
+  it("ist von bestehenden Leistungsseiten nur gezielt verlinkt und grenzt sich von ihnen ab", () => {
+    const verweise: [string, string][] = [
+      ["src/pages/LkwUeberfuehrung.tsx", "/ueberfuehrungsfahrer-nutzfahrzeuge"],
+      ["src/pages/LkwUeberfuehrung.tsx", "/sonderfahrzeuge-ueberfuehren"],
+      ["src/pages/ShowtruckEventfahrer.tsx", "/fahrer-motorsport-film-tv"],
+      ["src/pages/ErsatzfahrerLkw.tsx", "/fahrer-firmenfuhrpark"],
+      ["src/pages/BaumaschinenfuehrerBuchen.tsx", "/baustellen-lkw-fahrer"],
+    ];
+    for (const [datei, pfad] of verweise) expect(readFileSync(datei, "utf8"), datei).toContain(`"${pfad}"`);
+    // höchstens zwei neue Verweise je bestehender Seite
+    for (const datei of new Set(verweise.map(([d]) => d))) {
+      const text = readFileSync(datei, "utf8");
+      expect(FAHRDIENST_INDEX.filter((s) => text.includes(`"${s.pfad}"`)).length, datei).toBeLessThanOrEqual(2);
+    }
+    const einleitung = (pfad: string) => FAHRDIENST_SEITEN.find((s) => s.pfad === pfad)!.einleitung.join(" ");
+    expect(einleitung("/ueberfuehrungsfahrer-nutzfahrzeuge")).toContain("Seite zur LKW-Überführung");
+    expect(einleitung("/sonderfahrzeuge-ueberfuehren")).toContain("Seite LKW-Überführung");
+    expect(einleitung("/fahrer-motorsport-film-tv")).toContain("Seite Showtruck- und Eventfahrer");
+    expect(einleitung("/fahrer-firmenfuhrpark")).toContain("Seite Ersatzfahrer LKW");
   });
 
   it("bewerben keine Fahrten mit Fahrgästen und schließen sonst keine Branche, Ladung oder Einsatzorte aus", () => {

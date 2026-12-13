@@ -114,6 +114,11 @@ RewriteRule ^referenzen/(mobile|smartphone|printable)/.*default\.html$ https://w
 # Any PHP files → Homepage
 RewriteCond %{REQUEST_URI} \.php$ [NC]
 RewriteRule ^(.*)$ https://www.kraftfahrer-mieten.com/ [R=301,L]
+# Alias-Adressen der Anwendung: serverseitig per 301 auf die kanonische Seite
+# (zuvor nur Weiterleitung im Browser). Abfrageparameter bleiben erhalten.
+RewriteRule ^(lkwfahrer-buchen|tankwagenfahrer-buchen|adr-fahrer-buchen|fahrmischerfahrer-buchen|fahrmischerfahrer-gesucht)/?$ https://www.kraftfahrer-mieten.com/lkw-fahrer-buchen [R=301,L]
+RewriteRule ^fahrer-werden/?$ https://www.kraftfahrer-mieten.com/fahrer-registrierung [R=301,L]
+
 # Direkte Aufrufe der internen HTML-Dateien zur jeweiligen öffentlichen URL.
 # THE_REQUEST schützt interne Rewrites vor Rückleitungen und Schleifen.
 RewriteCond %{THE_REQUEST} \s/+prerender/index\.html(?:[?\s]) [NC]
@@ -130,6 +135,8 @@ RewriteRule ^(.+)\.html$ https://www.kraftfahrer-mieten.com/$1 [R=301,L]
 # Remove legacy Fahrerbörse URLs
 Redirect gone /fahrerboerse
 Redirect gone /fahrerbörse
+# Gleiches Ergebnis (410) auch vor der 404-Regel am Dateiende sicherstellen.
+RewriteRule ^fahrerb(oe|ö)rse - [G]
 
 # (HTTPS redirect moved to top for correct order)
 
@@ -159,11 +166,11 @@ RewriteRule ^ - [END]
 RewriteBase /
 RewriteRule ^index\.html$ - [L]
 
-# Explicit SPA routes for admin (avoid any external redirects)
-RewriteRule ^admin$ /index.html [L]
-RewriteRule ^admin/login$ /index.html [L]
+# Routen der Anwendung ohne vorgerenderte Datei: Buchungsanker, Vermittlungsbedingungen,
+# Fahrer-Links aus E-Mails, Abmeldung und Verwaltung. Abfrageparameter bleiben erhalten.
+RewriteRule ^(fahrer-buchen|vermittlungsbedingungen|admin|admin/login|driver/accept|fahrer-antwort-bestaetigen|fahrer-vertrag|unsubscribe)/?$ /index.html [L]
 
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_URI} !^/(robots\.txt|sitemap\.xml|favicon\.ico|assets/|uploads/|public/)
-RewriteRule . /index.html [L]
+# Alle übrigen unbekannten Adressen: echter Status 404 statt 200. Ausgeliefert wird
+# weiterhin die Anwendung, die ihre Fehlerseite zeigt (kein leeres Server-Fehlerblatt).
+ErrorDocument 404 /index.html
+RewriteRule ^ - [R=404,L]
