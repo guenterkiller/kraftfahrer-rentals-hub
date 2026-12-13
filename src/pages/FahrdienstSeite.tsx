@@ -99,7 +99,7 @@ const Inhalt = ({ seite }: { seite: Seite }) => {
 
         <section className="py-10 px-4">
           <div className="max-w-4xl mx-auto">
-            <h2 className="text-2xl md:text-3xl font-bold mb-4">Was der Auftraggeber stellt</h2>
+            <h2 className="text-2xl md:text-3xl font-bold mb-4">{seite.auftraggeberTitel ?? "Was der Auftraggeber stellt"}</h2>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
               {seite.auftraggeber.map((v) => (
                 <li key={v}>{v}</li>
