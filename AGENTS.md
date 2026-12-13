@@ -26,4 +26,3 @@
 - Event tariff (`tarif_type='event'`) comes only from the four exact event labels: overtime as a rate only (never in totals), no weekend/holiday surcharges, server-forced 25 %, binding acceptance only with fully computed pay (`bindingAcceptanceAllowed`). Why: other tariffs unchanged.
 - supabase/functions has its own AGENTS.md; read it before changing files there.
 - `src/lib/driverOfferRemuneration.ts` mirrors `_shared/driver-offer-remuneration.ts` (tested). Why: preview = stored v3.
-- Supplementary service pages (driver types/industries) are data-only: content in `src/lib/fahrdienstSeiten.ts`, rendered by `src/pages/FahrdienstSeite.tsx`, hub `Fahrdienstleistungen.tsx`; they state no prices, embed no form (CTA links to `BOOKING_LINK`) and each needs a route plus sitemap entry (tested). Why: SEO additions stay isolated from booking, tariffs and existing pages.
