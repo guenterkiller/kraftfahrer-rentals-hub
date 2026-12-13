@@ -51,11 +51,12 @@ describe("ergänzende Leistungsseiten", () => {
     }
   });
 
-  it("bewerben keine Fahrten mit Fahrgästen und lehnen zivile Krisenfahrten nicht pauschal ab", () => {
+  it("bewerben keine Fahrten mit Fahrgästen und schließen sonst keine Branche, Ladung oder Einsatzorte aus", () => {
     const text = JSON.stringify(FAHRDIENST_SEITEN);
     for (const m of text.matchAll(/.{0,60}mit Fahrgästen.{0,60}/g)) expect(m[0]).toMatch(/nicht|kein|Kann ein Bus/);
-    expect(text).toContain("einzeln geprüft");
-    expect(text).not.toContain("nicht pauschal angeboten");
+    for (const sperre of ["ausgeschlossen", "nicht pauschal angeboten", "von vornherein", "nur nach gesonderter Prüfung", "nur zivile"]) expect(text).not.toContain(sperre);
+    expect(text).toContain("zivile und militärische Material- und Versorgungsfahrten");
+    expect(text).toContain("Krisen- und Kriegsgebiete");
   });
 
   it("sind inhaltlich ausgearbeitet", () => {

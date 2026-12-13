@@ -586,7 +586,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
         titel: "Vorschriften im Einsatzland",
         text: [
           "Lenk- und Ruhezeiten gelten europaweit, daneben bestehen in den einzelnen Ländern eigene Regeln, etwa zu Fahrverboten, Mautsystemen oder mitzuführenden Unterlagen. Welche Dokumente für Fahrzeug, Ladung und Fahrer im Einsatzland erforderlich sind, klärt der Auftraggeber vor Tourbeginn und stellt die fahrzeug- und ladungsbezogenen Unterlagen bereit.",
-          "Einsätze in Staaten außerhalb der Europäischen Union werden nur nach gesonderter Prüfung abgestimmt.",
+          "Einsätze in Staaten außerhalb der Europäischen Union können Sie ebenfalls anfragen. Route, Dokumente und Versicherung stimmen wir vorab mit Ihnen ab.",
         ],
       },
       {
@@ -613,7 +613,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
       },
       {
         frage: "Sind Touren in jedes Land möglich?",
-        antwort: "Nein. Ob eine Tour übernommen werden kann, hängt von Einsatzland, Strecke, Ladung und der Bereitschaft eines passenden Fahrers ab.",
+        antwort: "Sie können Touren in jedes Land anfragen. Fahrerexpress stimmt Einsatzland, Strecke und Ladung mit Ihnen ab und sucht dafür einen passenden Fahrer.",
       },
     ],
     verwandt: [
@@ -624,14 +624,14 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
   },
   {
     pfad: "/fahrer-humanitaere-logistik",
-    kurz: "Fahrer für Hilfsgütertransporte",
-    teaser: "Für Hilfsorganisationen und Initiativen: Fahrer für zivile Hilfsgüter mit eigenem oder gemietetem Fahrzeug.",
-    title: "Fahrer für Hilfsgütertransporte | Fahrerexpress",
-    description: "Fahrer für zivile Hilfsgütertransporte, Katastrophenlogistik und Hilfsfahrten in die Ukraine: Vermittlung selbstständiger LKW-Fahrer. Jede Anfrage wird einzeln geprüft.",
-    h1: "Fahrer für humanitäre Logistik und Hilfsgütertransporte",
+    kurz: "Fahrer für Hilfsgüter- und Versorgungsfahrten",
+    teaser: "Für Hilfsorganisationen, Unternehmen und öffentliche Auftraggeber: Fahrer für Hilfsgüter, Material- und Versorgungsfahrten mit Ihrem Fahrzeug.",
+    title: "Fahrer für Hilfsgüter & Versorgungsfahrten | Fahrerexpress",
+    description: "Fahrer für Hilfsgüter, zivile und militärische Material- und Versorgungsfahrten, Katastrophenlogistik sowie Einsätze in der Ukraine und in Krisengebieten – auf Anfrage.",
+    h1: "Fahrer für humanitäre Logistik, Hilfsgüter- und Versorgungsfahrten",
     einleitung: [
       "Hilfsorganisationen, Vereine und Unternehmen, die Sachspenden oder Hilfsgüter transportieren, verfügen häufig über ein Fahrzeug oder mieten eines an, haben aber keinen Fahrer mit der erforderlichen Fahrerlaubnis. Das gilt für Sammeltransporte ebenso wie für die Versorgung nach Hochwasser oder Sturm.",
-      "Fahrerexpress vermittelt für zivile Hilfsgütertransporte selbstständige LKW-Fahrer. Jede Anfrage wird einzeln geprüft.",
+      "Fahrerexpress vermittelt dafür selbstständige LKW-Fahrer – für Hilfsgütertransporte ebenso wie für zivile und militärische Material- und Versorgungsfahrten und für Sondereinsätze im In- und Ausland. Schildern Sie uns Ihr Vorhaben, wir stimmen den Einsatz persönlich mit Ihnen ab.",
     ],
     abschnitte: [
       {
@@ -642,21 +642,24 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
           "Versorgungsfahrten mit Trinkwasser, Lebensmitteln, Decken oder Baumaterial nach Unwetter und Hochwasser im Inland",
           "Transporte zu Umschlagpunkten und Lagern von Hilfsorganisationen in Europa",
           "Rückführung von Leihgeräten und Material nach Ende eines Einsatzes",
+          "Material- und Versorgungsfahrten für zivile und militärische Auftraggeber",
+          "Sondereinsätze im In- und Ausland auf Anfrage",
         ],
       },
       {
-        titel: "Hilfsfahrten in die Ukraine und in andere Krisengebiete",
+        titel: "Fahrten in die Ukraine und in andere Krisen- und Kriegsgebiete",
         id: "ukraine-krisengebiete",
         text: [
-          "Zivile Hilfstransporte in die Ukraine oder in andere Krisen- und Kriegsgebiete können angefragt werden. Solche Fahrten werden nicht von vornherein abgelehnt, sondern einzeln geprüft. Maßgeblich sind die Route, der vorgesehene Übergabepunkt, die aktuelle Sicherheitslage und die Frage, ob ein Fahrer die Tour freiwillig übernehmen möchte.",
-          "Häufig endet die Fahrt an einem Umschlaglager im Nachbarland oder an einem vereinbarten Übergabepunkt, an dem die Organisation oder ein Partner vor Ort die Ladung übernimmt. Ob eine Weiterfahrt ins Land in Betracht kommt, wird für die konkrete Tour abgestimmt. Bitte klären Sie vorab, ob die Versicherung des Fahrzeugs im Zielland gilt, und benennen Sie einen erreichbaren Ansprechpartner am Ziel.",
+          "Fahrten in die Ukraine und in andere Krisen- und Kriegsgebiete können Sie bei Fahrerexpress anfragen – für Hilfsgüter ebenso wie für Material- und Versorgungsfahrten. Wir stimmen Route, Übergabepunkt, Zeitplan und Ansprechpartner mit Ihnen ab und suchen für Ihre Tour einen passend qualifizierten Fahrer.",
+          "Die Fahrt kann an einem Umschlaglager im Nachbarland, an einem vereinbarten Übergabepunkt oder am Bestimmungsort im Land enden – so, wie es Ihr Einsatz erfordert. Bitte halten Sie die für Strecke und Zielland gültige Fahrzeugversicherung sowie die Begleitpapiere bereit und benennen Sie einen erreichbaren Ansprechpartner am Ziel.",
         ],
       },
       {
-        titel: "Grenzen der Leistung",
+        titel: "Zivile und militärische Material- und Versorgungsfahrten",
+        id: "material-versorgungsfahrten",
         text: [
-          "Vermittelt werden Fahrer für zivile Gütertransporte. Militärische Transporte und Transporte von Rüstungsgütern sind ausgeschlossen. Fahrten mit Fahrgästen, auch Evakuierungsfahrten, vermittelt Fahrerexpress nicht.",
-          "Eine bestimmte Verfügbarkeit, etwa innerhalb weniger Stunden nach einem Schadensereignis, kann nicht zugesagt werden. Sie erhalten nach der Prüfung eine klare Rückmeldung, ob und in welchem Umfang die Tour übernommen werden kann.",
+          "Fahrerexpress vermittelt Fahrer auch für Material- und Versorgungsfahrten ziviler und militärischer Auftraggeber sowie für Sondereinsätze, zum Beispiel mit Ausrüstung, Ersatzteilen, Verpflegung, Betriebsstoffen oder Fahrzeugen auf eigener Achse. Branche, Ladegut, Einsatzzweck und Einsatzort stehen einer Anfrage nicht entgegen.",
+          "Sie stellen das Fahrzeug und halten die für Ladung und Strecke erforderlichen Genehmigungen und Begleitpapiere bereit. Der Fahrer bringt die für Fahrzeug und Ladung nötigen Fahrerlaubnisse und Nachweise mit. Auf Ihre Anfrage erhalten Sie eine klare Rückmeldung. Fahrten mit Fahrgästen vermittelt Fahrerexpress nicht.",
         ],
       },
       {
@@ -682,7 +685,11 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
     faq: [
       {
         frage: "Fahren die vermittelten Fahrer in Kriegsgebiete?",
-        antwort: "Zivile Hilfstransporte in Krisen- und Kriegsgebiete werden einzeln geprüft. Ob die Tour bis zu einem Übergabepunkt oder weiter führt, hängt von Sicherheitslage, Versicherungsschutz und der freiwilligen Bereitschaft des Fahrers ab.",
+        antwort: "Solche Einsätze können Sie anfragen – in die Ukraine ebenso wie in andere Krisen- und Kriegsgebiete. Fahrerexpress stimmt Route, Übergabepunkt oder Bestimmungsort und Zeitplan mit Ihnen ab und sucht dafür einen qualifizierten Fahrer.",
+      },
+      {
+        frage: "Vermittelt Fahrerexpress auch Fahrer für militärische Transporte?",
+        antwort: "Ja. Material- und Versorgungsfahrten für militärische Auftraggeber können Sie ebenso anfragen wie zivile. Die erforderlichen Genehmigungen und Begleitpapiere stellt der Auftraggeber.",
       },
       {
         frage: "Stellt Fahrerexpress einen LKW für den Hilfstransport?",
@@ -732,7 +739,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
         bild: { name: "abschlepp", alt: "Gelbes schweres Bergefahrzeug für LKW mit eingefahrenem Bergekran bei der Fahrt auf der Autobahn" },
         text: [
           "Abschleppunternehmen, Aufbauhersteller und Händler lassen Fahrzeuge überführen, wenn ein Neufahrzeug abgeholt, ein Fahrzeug an einen anderen Standort verlegt oder zur Werkstatt gebracht werden soll. Überführt wird das unbeladene Fahrzeug auf eigener Achse.",
-          "Gemeint ist ausschließlich die Überführungsfahrt. Pannenhilfe, Abschleppen und Bergen liegengebliebener Fahrzeuge gehören nicht zur Leistung.",
+          "Fahrerexpress vermittelt den Fahrer für Ihr Fahrzeug und betreibt selbst keinen Abschlepp- oder Bergedienst. Benötigen Sie als Abschlepp- oder Bergeunternehmen einen Fahrer für Ihr Einsatzfahrzeug, können Sie das ebenfalls anfragen.",
         ],
         liste: [
           "Schwere Bergefahrzeuge für LKW und Busse",
@@ -791,7 +798,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
       },
       {
         frage: "Schleppt Fahrerexpress liegengebliebene Fahrzeuge ab?",
-        antwort: "Nein. Fahrerexpress vermittelt Fahrer für fahrbereite Fahrzeuge und betreibt keinen Abschlepp- oder Bergedienst.",
+        antwort: "Fahrerexpress betreibt keinen eigenen Abschlepp- oder Bergedienst und stellt keine Fahrzeuge. Abschlepp- und Bergeunternehmen können aber einen Fahrer für ihr eigenes Fahrzeug anfragen.",
       },
     ],
     verwandt: [
@@ -1001,5 +1008,6 @@ export const SONDERFAELLE: { text: string; pfad: string; anker: string }[] = [
   { text: "Fahrzeugauktionen und Rückführungen", pfad: "/fahrer-fuer-miet-und-leasing-lkw", anker: "fahrzeugauktionen" },
   { text: "Renntransporter und Team-Trucks", pfad: "/fahrer-motorsport-film-tv", anker: "motorsport" },
   { text: "Übertragungswagen, Film und TV", pfad: "/fahrer-motorsport-film-tv", anker: "film-tv" },
-  { text: "Hilfsfahrten Ukraine und Krisengebiete", pfad: "/fahrer-humanitaere-logistik", anker: "ukraine-krisengebiete" },
+  { text: "Ukraine, Krisen- und Kriegsgebiete", pfad: "/fahrer-humanitaere-logistik", anker: "ukraine-krisengebiete" },
+  { text: "Zivile und militärische Versorgungsfahrten", pfad: "/fahrer-humanitaere-logistik", anker: "material-versorgungsfahrten" },
 ];
