@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { useSEO } from "@/hooks/useSEO";
 import { BOOKING_LINK } from "@/lib/bookingNavigation";
-import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, UEBERSICHT_SEO } from "@/lib/fahrdienstSeiten";
+import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, SONDERFAELLE, UEBERSICHT_SEO } from "@/lib/fahrdienstSeiten";
 
 const BASE = "https://www.kraftfahrer-mieten.com";
 const URL = `${BASE}${FAHRDIENST_UEBERSICHT}`;
@@ -85,6 +85,22 @@ const Fahrdienstleistungen = () => {
 
         <section className="py-12 px-4 bg-muted/50">
           <div className="max-w-5xl mx-auto">
+            <h2 className="text-2xl md:text-3xl font-bold mb-3">Besondere Fahrzeuge direkt finden</h2>
+            <p className="text-muted-foreground mb-6 max-w-3xl">
+              Sie suchen einen Fahrer für ein bestimmtes Fahrzeug? Diese Verweise führen direkt zum passenden Abschnitt.
+            </p>
+            <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+              {SONDERFAELLE.map((f) => (
+                <li key={f.anker}>
+                  <Link to={`${f.pfad}#${f.anker}`} className={linkClass}>{f.text}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="py-12 px-4">
+          <div className="max-w-5xl mx-auto">
             <h2 className="text-2xl md:text-3xl font-bold mb-3">Kernleistungen von Fahrerexpress</h2>
             <p className="text-muted-foreground mb-6 max-w-3xl">
               Die folgenden Seiten beschreiben die häufigsten Anfragen. Die dort genannten Tarife gelten unverändert.
@@ -97,7 +113,7 @@ const Fahrdienstleistungen = () => {
           </div>
         </section>
 
-        <section className="py-12 px-4">
+        <section className="py-12 px-4 bg-muted/50">
           <div className="max-w-5xl mx-auto">
             <h2 className="text-2xl md:text-3xl font-bold mb-6">So läuft eine Anfrage ab</h2>
             <ol className="space-y-4 max-w-3xl">

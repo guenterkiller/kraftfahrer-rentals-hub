@@ -5,6 +5,8 @@ export const FAHRDIENST_UEBERSICHT = "/fahrdienstleistungen-fuer-unternehmen";
 
 export interface FahrdienstAbschnitt {
   titel: string;
+  id?: string; // Sprungmarke für die Übersicht
+  bild?: { name: string; alt: string }; // Datei in FahrdienstSeite.tsx zugeordnet
   text?: string[];
   liste?: string[];
 }
@@ -34,7 +36,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
     h1: "Überführungsfahrer für Nutzfahrzeuge – für Handel, Hersteller und Werkstätten",
     einleitung: [
       "Zwischen Werk, Aufbauhersteller, Händler, Werkstatt und Kunde liegen bei Nutzfahrzeugen oft mehrere Fahrten, für die im eigenen Betrieb niemand eingeplant ist. Fahrerexpress vermittelt dafür selbstständige Fahrer mit der passenden Fahrerlaubnis, die Ihr Fahrzeug auf eigener Achse von einem Standort zum nächsten fahren.",
-      "Diese Seite richtet sich an Unternehmen, die solche Fahrzeugbewegungen regelmäßig oder in einzelnen Fällen auslagern möchten. Die allgemeine Beschreibung der Leistung finden Sie auf der Seite zur LKW-Überführung.",
+      "Diese Seite richtet sich an Unternehmen, die solche Fahrzeugbewegungen regelmäßig oder in einzelnen Fällen auslagern möchten. Die allgemeine Beschreibung der Leistung finden Sie auf der Seite zur LKW-Überführung, Feuerwehrfahrzeuge, Bergefahrzeuge, Reisemobile und leere Busse auf der Seite für Sonderfahrzeuge.",
     ],
     abschnitte: [
       {
@@ -57,14 +59,23 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
       },
       {
         titel: "Exportfahrzeuge und Fahrten ins Ausland",
+        id: "exportfahrzeuge",
         text: [
           "Bei Exportfahrzeugen endet die Fahrt häufig an einem Hafen, einem Zolllager oder an der Übergabe an einen weiteren Dienstleister. Zollabwicklung, Ausfuhrpapiere und Kennzeichen liegen beim Auftraggeber. Ob eine Fahrt über die Grenze möglich ist, wird im Einzelfall mit Blick auf Fahrzeug, Strecke und Einsatzland abgestimmt.",
         ],
       },
       {
-        titel: "Leere Busse",
+        titel: "Test- und Erprobungsfahrten mit Nutzfahrzeugen",
+        id: "erprobungsfahrten",
         text: [
-          "Die Überführung eines leeren Busses ohne Fahrgäste kann angefragt werden, wenn ein Fahrer mit der dafür erforderlichen Fahrerlaubnis verfügbar ist. Fahrten mit Fahrgästen vermittelt Fahrerexpress nicht.",
+          "Hersteller, Aufbauhersteller und Zulieferer brauchen für Erprobungen Fahrer, die ein Fahrzeug nach festen Vorgaben bewegen: definierte Strecken, vorgegebene Beladung, Kilometer für den Dauerlauf oder Fahrten zu Mess- und Prüfterminen. Dafür können Sie einen selbstständigen Fahrer mit der passenden Fahrerlaubnis anfragen.",
+          "Der Fahrer fährt nach Ihrem Fahrprogramm und hält Auffälligkeiten nach Ihren Vorgaben fest. Technische Auswertung und Bewertung bleiben bei Ihren Fachleuten. Vertraulichkeit bei Vorserienfahrzeugen, Versicherung und Kennzeichen regeln Sie als Auftraggeber vor dem Einsatz.",
+        ],
+        liste: [
+          "Dauerlauf- und Kilometerfahrten nach Fahrprogramm",
+          "Zuführung zu Prüfgelände, Prüfstand oder Abnahme",
+          "Vergleichsfahrten mit vorgegebener Beladung",
+          "Fahrten mit Aufbauten und Anbaugeräten in der Erprobung",
         ],
       },
     ],
@@ -118,6 +129,20 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
           "Umsetzung von Fahrzeugen zwischen Stationen bei ungleicher Auslastung",
           "Fahrt zu Hauptuntersuchung, Wartung oder Aufbereitung zwischen zwei Vermietungen",
           "Bereitstellung von Ersatzfahrzeugen bei einem Werkstattaufenthalt des Kundenfahrzeugs",
+        ],
+      },
+      {
+        titel: "Fahrzeugauktionen und Verwertung",
+        id: "fahrzeugauktionen",
+        text: [
+          "Leasingrückläufer, Flottenfahrzeuge und Bestände aus Insolvenzen werden häufig über Nutzfahrzeugauktionen vermarktet. Davor und danach müssen die Fahrzeuge bewegt werden: vom letzten Nutzer zum Auktionsgelände, vom Auktionsgelände zum Käufer oder zurück in den Bestand, wenn kein Zuschlag erfolgt ist.",
+          "Händler, die ein Fahrzeug ersteigert haben, können die Abholung ebenfalls anfragen. Voraussetzung ist ein fahrbereites Fahrzeug mit gültiger Kennzeichnung und Versicherung, die der Auftraggeber organisiert.",
+        ],
+        liste: [
+          "Zuführung zum Auktionsgelände oder Sammelplatz",
+          "Abholung ersteigerter Fahrzeuge für Händler und Käufer",
+          "Rückführung nicht verkaufter Fahrzeuge",
+          "Fahrt zum Verwerter oder Exporteur",
         ],
       },
       {
@@ -188,6 +213,39 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
         text: [
           "Für manche Fahrzeuge und Ladungen sind über die Fahrerlaubnis hinaus Nachweise erforderlich, zum Beispiel ein Befähigungsnachweis für Ladekrane, eine ADR-Bescheinigung bei Gefahrgut oder betriebliche Unterweisungen für Aufbau und Arbeitsverfahren. Nennen Sie bitte in der Anfrage, welche Nachweise Sie voraussetzen.",
           "Krane und Ladekrane werden nur Fahrern zugeordnet, die die jeweils geforderte Zusatzqualifikation nachweisen können. Ist kein entsprechend qualifizierter Fahrer verfügbar, erhalten Sie dazu eine Rückmeldung.",
+        ],
+      },
+      {
+        titel: "Mobilkran und Autokran",
+        id: "mobilkran-autokran",
+        bild: { name: "mobilkran", alt: "Gelber Mobilkran mit eingefahrenem Ausleger in Transportstellung auf einer Bundesstraße" },
+        text: [
+          "Bei Mobilkranen sind zwei Aufgaben zu unterscheiden. Für die Fahrt auf der Straße, etwa vom Betriebshof zur Baustelle oder zwischen zwei Einsatzorten, braucht der Fahrer die zum Fahrzeug passende Fahrerlaubnis und Erfahrung mit schweren, mehrachsigen Fahrzeugen. Für den Kranbetrieb selbst ist zusätzlich die Befähigung als Kranführer erforderlich, und der Kranführer muss vom Unternehmer mit dem Führen des Krans beauftragt sein.",
+          "Fahrerexpress ordnet Anfragen für Mobil- und Autokrane nur Fahrern zu, die die verlangte Qualifikation nachweisen können. Bitte geben Sie an, ob nur die Straßenfahrt oder auch der Kranbetrieb gemeint ist, und nennen Sie Krantyp, Traglastklasse und die geforderten Nachweise. Ausnahmegenehmigungen und Auflagen für die Straßenfahrt liegen beim Auftraggeber.",
+        ],
+      },
+      {
+        titel: "Tankwagen, Silofahrzeuge und Gefahrgut (ADR)",
+        id: "tank-silo-adr",
+        bild: { name: "tanksilo", alt: "Silofahrzeug und Edelstahl-Tankauflieger an einer industriellen Ladestation" },
+        text: [
+          "Tank- und Silofahrzeuge verlangen mehr als das Fahren: Die Ladung bewegt sich im Behälter, und beim Be- und Entladen arbeitet der Fahrer mit Schläuchen, Kupplungen, Pumpe oder Kompressor. Für Gefahrgut in Tanks ist die ADR-Bescheinigung mit dem dafür vorgesehenen Aufbaukurs Voraussetzung.",
+          "Im Buchungsformular können Sie ADR sowie Tank- oder Silotransporte als Anforderung auswählen. Nennen Sie zusätzlich das Produkt und die Art der Entladung, damit die Erfahrung des Fahrers dazu passt.",
+        ],
+        liste: [
+          "Tankzüge für Mineralöl und Kraftstoffe",
+          "Chemie- und Flüssigkeitstransporte im Tankauflieger",
+          "Lebensmitteltank, zum Beispiel für Milch oder Speiseöl",
+          "Silofahrzeuge für Zement, Kalk und andere Baustoffe",
+          "Silofahrzeuge für Granulat, Futtermittel und Mehl",
+        ],
+      },
+      {
+        titel: "Schwertransport und Tieflader mit Ihrem Fahrzeug",
+        id: "schwertransport-tieflader",
+        text: [
+          "Wenn Ihre Schwerlastzugmaschine oder Ihr Tiefladerzug bereitsteht und der Fahrer fehlt, können Sie einen selbstständigen Fahrer mit Erfahrung im Großraum- und Schwerverkehr anfragen. Typische Ladungen sind Baumaschinen, Krane in Teilen, Behälter, Trafos und Fertigteile.",
+          "Genehmigungen, Streckenprüfung, Auflagen und Begleitung organisiert der Auftraggeber. Fahrer für Begleitfahrzeuge mit BF3-Berechtigung finden Sie auf der Seite zu BF3-Begleitfahrzeugen. Einen eigenen Tieflader oder eine Zugmaschine stellt Fahrerexpress nicht.",
         ],
       },
       {
@@ -569,7 +627,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
     kurz: "Fahrer für Hilfsgütertransporte",
     teaser: "Für Hilfsorganisationen und Initiativen: Fahrer für zivile Hilfsgüter mit eigenem oder gemietetem Fahrzeug.",
     title: "Fahrer für Hilfsgütertransporte | Fahrerexpress",
-    description: "Fahrer für zivile Hilfsgütertransporte und Katastrophenlogistik: Fahrerexpress vermittelt selbstständige LKW-Fahrer an Hilfsorganisationen. Einzelabstimmung jeder Anfrage.",
+    description: "Fahrer für zivile Hilfsgütertransporte, Katastrophenlogistik und Hilfsfahrten in die Ukraine: Vermittlung selbstständiger LKW-Fahrer. Jede Anfrage wird einzeln geprüft.",
     h1: "Fahrer für humanitäre Logistik und Hilfsgütertransporte",
     einleitung: [
       "Hilfsorganisationen, Vereine und Unternehmen, die Sachspenden oder Hilfsgüter transportieren, verfügen häufig über ein Fahrzeug oder mieten eines an, haben aber keinen Fahrer mit der erforderlichen Fahrerlaubnis. Das gilt für Sammeltransporte ebenso wie für die Versorgung nach Hochwasser oder Sturm.",
@@ -578,6 +636,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
     abschnitte: [
       {
         titel: "Mögliche Einsätze",
+        bild: { name: "hilfsgueter", alt: "Weißer Sattelzug mit geöffneter Plane wird an einer Lagerrampe mit Paletten voller Hilfsgüter und Trinkwasser beladen" },
         liste: [
           "Transport von Sachspenden von Sammelstellen zu Zentrallagern",
           "Versorgungsfahrten mit Trinkwasser, Lebensmitteln, Decken oder Baumaterial nach Unwetter und Hochwasser im Inland",
@@ -586,10 +645,18 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
         ],
       },
       {
+        titel: "Hilfsfahrten in die Ukraine und in andere Krisengebiete",
+        id: "ukraine-krisengebiete",
+        text: [
+          "Zivile Hilfstransporte in die Ukraine oder in andere Krisen- und Kriegsgebiete können angefragt werden. Solche Fahrten werden nicht von vornherein abgelehnt, sondern einzeln geprüft. Maßgeblich sind die Route, der vorgesehene Übergabepunkt, die aktuelle Sicherheitslage und die Frage, ob ein Fahrer die Tour freiwillig übernehmen möchte.",
+          "Häufig endet die Fahrt an einem Umschlaglager im Nachbarland oder an einem vereinbarten Übergabepunkt, an dem die Organisation oder ein Partner vor Ort die Ladung übernimmt. Ob eine Weiterfahrt ins Land in Betracht kommt, wird für die konkrete Tour abgestimmt. Bitte klären Sie vorab, ob die Versicherung des Fahrzeugs im Zielland gilt, und benennen Sie einen erreichbaren Ansprechpartner am Ziel.",
+        ],
+      },
+      {
         titel: "Grenzen der Leistung",
         text: [
-          "Vermittelt werden Fahrer für zivile Transporte. Militärische Transporte und Transporte von Rüstungsgütern sind ausgeschlossen. Fahrten in Kriegs- oder Krisengebiete werden nicht pauschal angeboten. Ob und bis zu welchem Übergabepunkt ein Fahrer eine Tour übernimmt, entscheidet sich im Einzelfall und hängt von der Sicherheitslage, vom Versicherungsschutz und von der Bereitschaft des Fahrers ab.",
-          "Eine bestimmte Verfügbarkeit, etwa innerhalb weniger Stunden nach einem Schadensereignis, kann nicht zugesagt werden.",
+          "Vermittelt werden Fahrer für zivile Gütertransporte. Militärische Transporte und Transporte von Rüstungsgütern sind ausgeschlossen. Fahrten mit Fahrgästen, auch Evakuierungsfahrten, vermittelt Fahrerexpress nicht.",
+          "Eine bestimmte Verfügbarkeit, etwa innerhalb weniger Stunden nach einem Schadensereignis, kann nicht zugesagt werden. Sie erhalten nach der Prüfung eine klare Rückmeldung, ob und in welchem Umfang die Tour übernommen werden kann.",
         ],
       },
       {
@@ -615,7 +682,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
     faq: [
       {
         frage: "Fahren die vermittelten Fahrer in Kriegsgebiete?",
-        antwort: "Das wird nicht pauschal angeboten. Eine Anfrage wird einzeln geprüft. Üblich ist die Fahrt bis zu einem sicheren Übergabepunkt, an dem die Organisation die Ladung übernimmt.",
+        antwort: "Zivile Hilfstransporte in Krisen- und Kriegsgebiete werden einzeln geprüft. Ob die Tour bis zu einem Übergabepunkt oder weiter führt, hängt von Sicherheitslage, Versicherungsschutz und der freiwilligen Bereitschaft des Fahrers ab.",
       },
       {
         frage: "Stellt Fahrerexpress einen LKW für den Hilfstransport?",
@@ -629,6 +696,190 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
     verwandt: [
       { pfad: "/lkw-fahrer-kurzfristig", text: "LKW-Fahrer kurzfristig" },
       { pfad: "/lkw-ueberfuehrung", text: "LKW-Überführung auf eigener Achse" },
+      { pfad: "/preise-und-ablauf", text: "Preise & Ablauf" },
+    ],
+  },
+  {
+    pfad: "/sonderfahrzeuge-ueberfuehren",
+    kurz: "Sonderfahrzeuge überführen",
+    teaser: "Feuerwehrfahrzeuge, Abschlepp- und Bergefahrzeuge, Reisemobile und leere Busse auf eigener Achse zum Ziel bringen.",
+    title: "Sonderfahrzeuge überführen lassen | Fahrerexpress",
+    description: "Feuerwehrfahrzeug, Abschlepp- oder Bergefahrzeug, Reisemobil oder leeren Bus überführen lassen: Fahrerexpress vermittelt selbstständige Fahrer mit passender Fahrerlaubnis.",
+    h1: "Sonderfahrzeuge überführen – Feuerwehr, Bergefahrzeug, Reisemobil und Bus",
+    einleitung: [
+      "Ein neues Löschfahrzeug soll vom Aufbauhersteller zur Wache, ein Bergefahrzeug zum neuen Standort, ein Reisemobil vom Werk zum Händler. Solche Fahrzeuge fährt man nicht nebenbei: Abmessungen, Gewicht und Aufbau verlangen einen Fahrer, der die passende Fahrerlaubnis hat und mit großen Fahrzeugen sicher umgeht.",
+      "Fahrerexpress vermittelt selbstständige Fahrer, die Ihr fahrbereites Sonderfahrzeug auf eigener Achse überführen. Sie nennen Fahrzeug, Strecke und Termin, wir prüfen, ob ein passender Fahrer zur Verfügung steht.",
+    ],
+    abschnitte: [
+      {
+        titel: "Feuerwehrfahrzeuge überführen",
+        id: "feuerwehrfahrzeuge",
+        bild: { name: "feuerwehr", alt: "Rotes Löschfahrzeug ohne Beschriftung bei einer Überführungsfahrt auf einer Landstraße" },
+        text: [
+          "Aufbauhersteller, Kommunen, Werkfeuerwehren und Händler gebrauchter Einsatzfahrzeuge fragen Überführungen an, wenn ein Fahrzeug ausgeliefert, zum Ausbau gebracht oder nach dem Verkauf abgeholt werden soll. Die Fahrt ist eine gewöhnliche Überführung ohne Sonderrechte. Blaulicht und Einsatzhorn bleiben ausgeschaltet.",
+          "Die erforderliche Fahrerlaubnis richtet sich nach der zulässigen Gesamtmasse des Fahrzeugs. Bitte nennen Sie Fahrzeugtyp, Gewicht und Besonderheiten wie Drehleiter, Allradantrieb oder Überhöhe.",
+        ],
+        liste: [
+          "Löschfahrzeuge und Tanklöschfahrzeuge",
+          "Drehleitern und Hubrettungsfahrzeuge",
+          "Rüstwagen, Gerätewagen und Wechselladerfahrzeuge",
+          "Gebrauchte Einsatzfahrzeuge nach Verkauf oder Aussonderung",
+        ],
+      },
+      {
+        titel: "Abschlepp- und Bergefahrzeuge überführen",
+        id: "abschlepp-bergefahrzeuge",
+        bild: { name: "abschlepp", alt: "Gelbes schweres Bergefahrzeug für LKW mit eingefahrenem Bergekran bei der Fahrt auf der Autobahn" },
+        text: [
+          "Abschleppunternehmen, Aufbauhersteller und Händler lassen Fahrzeuge überführen, wenn ein Neufahrzeug abgeholt, ein Fahrzeug an einen anderen Standort verlegt oder zur Werkstatt gebracht werden soll. Überführt wird das unbeladene Fahrzeug auf eigener Achse.",
+          "Gemeint ist ausschließlich die Überführungsfahrt. Pannenhilfe, Abschleppen und Bergen liegengebliebener Fahrzeuge gehören nicht zur Leistung.",
+        ],
+        liste: [
+          "Schwere Bergefahrzeuge für LKW und Busse",
+          "Plateaufahrzeuge und Abschleppwagen mit Hubbrille",
+          "Bergekrane und Unterfahrlifte auf LKW-Fahrgestell",
+        ],
+      },
+      {
+        titel: "Wohnmobile und Reisemobile überführen",
+        id: "reisemobile",
+        bild: { name: "wohnmobil", alt: "Weißes integriertes Reisemobil bei einer Überführungsfahrt auf einer Landstraße" },
+        text: [
+          "Hersteller, Händler und Vermieter von Reisemobilen bewegen regelmäßig Fahrzeuge zwischen Werk, Handelsstandort, Messe und Vermietstation. Große Reisemobile überschreiten je nach Ausführung die Gewichtsgrenze der Pkw-Fahrerlaubnis, sodass eine höhere Fahrerlaubnisklasse erforderlich ist.",
+          "Das Angebot richtet sich an gewerbliche Auftraggeber. Nennen Sie bitte zulässige Gesamtmasse, Länge und Höhe des Fahrzeugs sowie Abhol- und Zielort.",
+        ],
+        liste: [
+          "Auslieferung vom Werk zum Händler",
+          "Fahrten zu Messen und Ausstellungen und zurück",
+          "Umsetzung zwischen Vermietstationen",
+          "Fahrt zu Ausbau, Werkstatt oder Aufbereitung",
+        ],
+      },
+      {
+        titel: "Leere Busse ohne Fahrgäste",
+        id: "busse-ohne-fahrgaeste",
+        text: [
+          "Busse können überführt werden, wenn sie leer fahren: vom Hersteller zum Verkehrsbetrieb, zwischen Betriebshöfen, zur Werkstatt, zur Folierung oder nach dem Verkauf an den neuen Eigentümer. Voraussetzung ist ein Fahrer mit der für Busse erforderlichen Fahrerlaubnis.",
+          "Fahrten mit Fahrgästen vermittelt Fahrerexpress nicht, weder im Linien- noch im Gelegenheitsverkehr.",
+        ],
+      },
+      {
+        titel: "Was für jede Sonderüberführung gilt",
+        text: [
+          "Das Fahrzeug muss fahrbereit und verkehrssicher sein. Kennzeichen, Zulassung oder die für die Fahrt erforderliche Kennzeichnung sowie den Versicherungsschutz organisiert der Auftraggeber. Rote Kennzeichen oder Kurzzeitkennzeichen stellt Fahrerexpress nicht. Die Kosten richten sich nach Strecke, Fahrzeug und Zeitaufwand. Sie erhalten nach Ihrer Anfrage ein individuelles Angebot.",
+        ],
+      },
+    ],
+    auftraggeber: [
+      "fahrbereites und verkehrssicheres Fahrzeug",
+      "Kennzeichen, Zulassung bzw. erforderliche Kennzeichnung und Versicherungsschutz",
+      "Angaben zu Gewicht, Abmessungen und Aufbau",
+      "Ansprechpartner für Übergabe und Übernahme sowie Fahrzeugpapiere",
+    ],
+    faq: [
+      {
+        frage: "Darf der Fahrer bei der Überführung eines Feuerwehrfahrzeugs Blaulicht nutzen?",
+        antwort: "Nein. Eine Überführung ist keine Einsatzfahrt. Sondersignale bleiben ausgeschaltet, es gelten die allgemeinen Verkehrsregeln.",
+      },
+      {
+        frage: "Überführt Fahrerexpress auch private Wohnmobile?",
+        antwort: "Die Vermittlung richtet sich an gewerbliche Auftraggeber wie Hersteller, Händler und Vermieter.",
+      },
+      {
+        frage: "Kann ein Bus mit Fahrgästen gefahren werden?",
+        antwort: "Nein. Vermittelt werden nur Überführungen leerer Busse.",
+      },
+      {
+        frage: "Schleppt Fahrerexpress liegengebliebene Fahrzeuge ab?",
+        antwort: "Nein. Fahrerexpress vermittelt Fahrer für fahrbereite Fahrzeuge und betreibt keinen Abschlepp- oder Bergedienst.",
+      },
+    ],
+    verwandt: [
+      { pfad: "/lkw-ueberfuehrung", text: "LKW-Überführung auf eigener Achse" },
+      { pfad: "/ueberfuehrungsfahrer-nutzfahrzeuge", text: "Überführungsfahrer für Handel, Hersteller und Werkstätten" },
+      { pfad: "/spezialfahrzeug-fahrer", text: "Fahrer für Spezialfahrzeuge" },
+    ],
+  },
+  {
+    pfad: "/fahrer-motorsport-film-tv",
+    kurz: "Fahrer für Renntransporter und Produktionsfahrzeuge",
+    teaser: "Renntransporter und Team-Trucks, Übertragungswagen und Technikfahrzeuge für Film- und Fernsehproduktionen.",
+    title: "Fahrer für Renntransporter und Ü-Wagen | Fahrerexpress",
+    description: "Fahrer für Renntransporter, Team-Trucks, Übertragungswagen und Technik-LKW von Film- und TV-Produktionen. Fahrerexpress vermittelt selbstständige Fahrer für Ihr Fahrzeug.",
+    h1: "Fahrer für Motorsport-, Film- und TV-Produktionsfahrzeuge",
+    einleitung: [
+      "Rennteams und Produktionsfirmen haben eines gemeinsam: Ihre Fahrzeuge sind rollende Arbeitsplätze mit teurer Technik an Bord, und der Terminplan steht lange vorher fest. Fällt der Fahrer aus oder reicht die eigene Mannschaft für eine Veranstaltung nicht, steht mehr auf dem Spiel als eine verspätete Lieferung.",
+      "Fahrerexpress vermittelt selbstständige Fahrer mit der passenden Fahrerlaubnis, die Ihren Renntransporter, Ihren Übertragungswagen oder Ihr Technikfahrzeug an den Einsatzort und zurück fahren.",
+    ],
+    abschnitte: [
+      {
+        titel: "Renntransporter und Team-Trucks im Motorsport",
+        id: "motorsport",
+        bild: { name: "renntransporter", alt: "Dunkelgrauer Renntransporter-Sattelzug mit ausgefahrenem Vordach im Fahrerlager einer Rennstrecke" },
+        text: [
+          "Zwischen Werkstatt, Teststrecke und Rennwochenende liegen oft mehrere hundert Kilometer, und der Auflieger muss zu einer festen Zeit im Fahrerlager stehen. Sie können einen Fahrer für einzelne Veranstaltungen, für Testtage oder für mehrere Termine einer Saison anfragen.",
+          "Vereinbart wird die Fahrleistung. Wenn der Fahrer beim Rangieren im Fahrerlager oder beim Auf- und Abbau mit anpacken soll, beschreiben Sie das bitte in der Anfrage.",
+        ],
+        liste: [
+          "Renntransporter für Fahrzeuge und Ersatzteile",
+          "Team-Trucks mit Werkstatt- und Büroauflieger",
+          "Hospitality- und Cateringauflieger",
+          "Reifen-, Kraftstoff- und Materialtransporter der Teams",
+        ],
+      },
+      {
+        titel: "Übertragungswagen und Fahrzeuge für Film- und TV-Produktionen",
+        id: "film-tv",
+        bild: { name: "uewagen", alt: "Weißer Übertragungswagen mit aufgerichteter Satellitenantenne und Kabeltrommeln vor einem Stadion" },
+        text: [
+          "Bei Dreharbeiten und Live-Übertragungen wechseln die Fahrzeuge häufig den Standort, oft früh am Morgen oder nach Drehschluss. Produktionsfirmen, Sender und Technikdienstleister fragen Fahrer an, die das Fahrzeug zum Motiv oder Veranstaltungsort bringen und dort nach Anweisung abstellen.",
+          "Die Bedienung von Sende-, Bild- und Tontechnik bleibt bei Ihrem Team. Der Fahrer übernimmt die Fahrt und, wenn vereinbart, das Rangieren am Einsatzort.",
+        ],
+        liste: [
+          "Übertragungswagen und Rüstwagen",
+          "Licht-, Kamera- und Bühnenbau-LKW",
+          "Aggregat- und Generatorfahrzeuge",
+          "Garderoben-, Masken- und Aufenthaltsmobile",
+          "Requisiten- und Ausstattungstransporte",
+        ],
+      },
+      {
+        titel: "Planung mit festen Terminen",
+        text: [
+          "Rennkalender und Drehpläne stehen früh fest. Fragen Sie deshalb mit Vorlauf an und nennen Sie alle Stationen, Fahrzeugabmessungen, die erforderliche Fahrerlaubnisklasse und Übernachtungen. Bei Auslandsterminen kommen Einsatzland und Route hinzu.",
+          "Im Buchungsformular wählen Sie die Einsatztage einzeln aus. Reisetage und Tage vor Ort können Sie so getrennt angeben.",
+        ],
+      },
+      {
+        titel: "Abgrenzung zu Showtrucks und Tourneen",
+        text: [
+          "Für Showtrucks, Werbefahrzeuge, Roadshows sowie Konzert- und Musicaltourneen gibt es eine eigene Leistungsseite mit eigenem Tarif. Welcher Tarif für Ihren Einsatz gilt, richtet sich nach Fahrzeug und Tätigkeit. Die veröffentlichten Tarife stehen auf der Seite Preise & Ablauf.",
+        ],
+      },
+    ],
+    auftraggeber: [
+      "Fahrzeug einschließlich Zulassung und Versicherung, auch für die transportierte Technik",
+      "Zufahrtsberechtigungen, Akkreditierung und Stellplatz am Einsatzort",
+      "Termin- und Routenplan mit Ansprechpartnern",
+      "Unterkunft bzw. Abstimmung der Übernachtung bei mehrtägigen Einsätzen",
+    ],
+    faq: [
+      {
+        frage: "Kann ein Fahrer für eine ganze Rennsaison angefragt werden?",
+        antwort: "Sie können mehrere Termine anfragen. Jeder Einsatz wird einzeln abgestimmt und hängt davon ab, ob zum Termin ein passender selbstständiger Fahrer verfügbar ist.",
+      },
+      {
+        frage: "Bedient der Fahrer die Technik im Übertragungswagen?",
+        antwort: "Nein. Vermittelt wird die Fahrleistung. Die Technik bedient Ihr eigenes Team.",
+      },
+      {
+        frage: "Wer versichert Fahrzeug und Ladung?",
+        antwort: "Fahrzeug, Ausrüstung und transportierte Technik versichert der Auftraggeber.",
+      },
+    ],
+    verwandt: [
+      { pfad: "/showtruck-eventfahrer", text: "Showtruck- und Eventfahrer" },
+      { pfad: "/lkw-fahrer-europaweit", text: "LKW-Fahrer für Europa-Touren" },
       { pfad: "/preise-und-ablauf", text: "Preise & Ablauf" },
     ],
   },
@@ -716,7 +967,7 @@ export const FAHRDIENST_SEITEN: FahrdienstSeite[] = [
 
 export const UEBERSICHT_SEO = {
   title: "Fahrdienstleistungen für Unternehmen | Fahrerexpress",
-  description: "Übersicht der Fahrdienstleistungen von Fahrerexpress: selbstständige Fahrer für Überführung, Spezialfahrzeuge, Rangierbetrieb, Baustelle, Saison und Firmenfuhrpark.",
+  description: "Übersicht der Fahrdienstleistungen von Fahrerexpress: selbstständige Fahrer für Überführung, Sonder- und Spezialfahrzeuge, Motorsport, Film und TV, Baustelle und Fuhrpark.",
   h1: "Fahrdienstleistungen für Unternehmen – Fahrer für Ihr Fahrzeug",
 };
 
@@ -735,3 +986,20 @@ export const BESTEHENDE_LEISTUNGEN: { pfad: string; text: string; teaser: string
 ];
 
 export const findFahrdienstSeite = (pfad: string) => FAHRDIENST_SEITEN.find((s) => s.pfad === pfad);
+
+// Sprungziele der Übersicht zu einzelnen Fahrzeug- und Einsatzarten (Abschnitte mit id).
+export const SONDERFAELLE: { text: string; pfad: string; anker: string }[] = [
+  { text: "Feuerwehrfahrzeuge überführen", pfad: "/sonderfahrzeuge-ueberfuehren", anker: "feuerwehrfahrzeuge" },
+  { text: "Abschlepp- und Bergefahrzeuge", pfad: "/sonderfahrzeuge-ueberfuehren", anker: "abschlepp-bergefahrzeuge" },
+  { text: "Wohnmobile und Reisemobile", pfad: "/sonderfahrzeuge-ueberfuehren", anker: "reisemobile" },
+  { text: "Leere Busse ohne Fahrgäste", pfad: "/sonderfahrzeuge-ueberfuehren", anker: "busse-ohne-fahrgaeste" },
+  { text: "Mobilkran und Autokran", pfad: "/spezialfahrzeug-fahrer", anker: "mobilkran-autokran" },
+  { text: "Tankwagen, Silofahrzeuge, ADR", pfad: "/spezialfahrzeug-fahrer", anker: "tank-silo-adr" },
+  { text: "Schwertransport und Tieflader", pfad: "/spezialfahrzeug-fahrer", anker: "schwertransport-tieflader" },
+  { text: "Test- und Erprobungsfahrten", pfad: "/ueberfuehrungsfahrer-nutzfahrzeuge", anker: "erprobungsfahrten" },
+  { text: "Exportfahrzeuge und Hafenzuführung", pfad: "/ueberfuehrungsfahrer-nutzfahrzeuge", anker: "exportfahrzeuge" },
+  { text: "Fahrzeugauktionen und Rückführungen", pfad: "/fahrer-fuer-miet-und-leasing-lkw", anker: "fahrzeugauktionen" },
+  { text: "Renntransporter und Team-Trucks", pfad: "/fahrer-motorsport-film-tv", anker: "motorsport" },
+  { text: "Übertragungswagen, Film und TV", pfad: "/fahrer-motorsport-film-tv", anker: "film-tv" },
+  { text: "Hilfsfahrten Ukraine und Krisengebiete", pfad: "/fahrer-humanitaere-logistik", anker: "ukraine-krisengebiete" },
+];

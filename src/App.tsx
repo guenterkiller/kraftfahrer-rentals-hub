@@ -178,6 +178,8 @@ const App = () => (
             <Route path="/saisonfahrer-lkw" element={<FahrdienstSeite pfad="/saisonfahrer-lkw" />} />
             <Route path="/lkw-fahrer-europaweit" element={<FahrdienstSeite pfad="/lkw-fahrer-europaweit" />} />
             <Route path="/fahrer-humanitaere-logistik" element={<FahrdienstSeite pfad="/fahrer-humanitaere-logistik" />} />
+            <Route path="/sonderfahrzeuge-ueberfuehren" element={<FahrdienstSeite pfad="/sonderfahrzeuge-ueberfuehren" />} />
+            <Route path="/fahrer-motorsport-film-tv" element={<FahrdienstSeite pfad="/fahrer-motorsport-film-tv" />} />
             <Route path="/fahrer-befristet-vermitteln" element={<FahrdienstSeite pfad="/fahrer-befristet-vermitteln" />} />
 
             {/* Fahrer-Bereich */}

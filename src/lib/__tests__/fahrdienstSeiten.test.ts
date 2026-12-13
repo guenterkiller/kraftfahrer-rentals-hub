@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, UEBERSICHT_SEO } from "../fahrdienstSeiten";
+import { BESTEHENDE_LEISTUNGEN, FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, SONDERFAELLE, UEBERSICHT_SEO } from "../fahrdienstSeiten";
 
 const sitemap = readFileSync("public/sitemap.xml", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
@@ -33,6 +33,29 @@ describe("ergänzende Leistungsseiten", () => {
     expect(text).not.toMatch(/personal|garant|rechtssicher|sofort|jederzeit|24\/7|Fahrer stellen/i);
     // Arbeitnehmerüberlassung nur als Verneinung
     for (const m of text.matchAll(/.{0,40}Arbeitnehmerüberlassung/g)) expect(m[0]).toMatch(/kein(e)? |Ist das /);
+  });
+
+  it("haben eindeutige Abschnittsthemen, gültige Sprungziele und je Bild genau eine Verwendung mit Alt-Text", () => {
+    const abschnitte = FAHRDIENST_SEITEN.flatMap((s) => s.abschnitte.map((a) => ({ ...a, pfad: s.pfad })));
+    const titel = abschnitte.map((a) => a.titel);
+    expect(new Set(titel).size).toBe(titel.length);
+    for (const f of SONDERFAELLE) {
+      expect(abschnitte.some((a) => a.pfad === f.pfad && a.id === f.anker), `${f.pfad}#${f.anker}`).toBe(true);
+    }
+    const bilder = abschnitte.filter((a) => a.bild);
+    expect(new Set(bilder.map((a) => a.bild!.name)).size).toBe(bilder.length);
+    const vorlage = readFileSync("src/pages/FahrdienstSeite.tsx", "utf8");
+    for (const a of bilder) {
+      expect(a.bild!.alt.length, a.titel).toBeGreaterThanOrEqual(40);
+      expect(vorlage, a.bild!.name).toContain(`fahrdienst-${a.bild!.name}.webp`);
+    }
+  });
+
+  it("bewerben keine Fahrten mit Fahrgästen und lehnen zivile Krisenfahrten nicht pauschal ab", () => {
+    const text = JSON.stringify(FAHRDIENST_SEITEN);
+    for (const m of text.matchAll(/.{0,60}mit Fahrgästen.{0,60}/g)) expect(m[0]).toMatch(/nicht|kein|Kann ein Bus/);
+    expect(text).toContain("einzeln geprüft");
+    expect(text).not.toContain("nicht pauschal angeboten");
   });
 
   it("sind inhaltlich ausgearbeitet", () => {

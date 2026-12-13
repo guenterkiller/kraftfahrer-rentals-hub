@@ -254,4 +254,18 @@
     <priority>0.60</priority>
     <mobile:mobile/>
   </url>
+  <url>
+    <loc>https://www.kraftfahrer-mieten.com/sonderfahrzeuge-ueberfuehren</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.70</priority>
+    <mobile:mobile/>
+  </url>
+  <url>
+    <loc>https://www.kraftfahrer-mieten.com/fahrer-motorsport-film-tv</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.70</priority>
+    <mobile:mobile/>
+  </url>
 </urlset>

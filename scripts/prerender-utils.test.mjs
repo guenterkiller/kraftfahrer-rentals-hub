@@ -5,7 +5,7 @@ import { sitemapRoutes, readRoutes, prerenderName, mergeHead } from './prerender
 
 test('all existing sitemap routes including homepage are covered exactly once', () => {
   const routes = readRoutes(new URL('../public/sitemap.xml', import.meta.url));
-  assert.equal(routes.length, 33);
+  assert.equal(routes.length, 35);
   assert.ok(routes.includes('/'));
   assert.ok(routes.includes('/lkw-ueberfuehrung'));
   assert.ok(routes.includes('/showtruck-eventfahrer'));

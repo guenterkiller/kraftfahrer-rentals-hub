@@ -8,6 +8,17 @@ import { useSEO } from "@/hooks/useSEO";
 import { BOOKING_LINK } from "@/lib/bookingNavigation";
 import { FAHRDIENST_SEITEN, FAHRDIENST_UEBERSICHT, findFahrdienstSeite, type FahrdienstSeite as Seite } from "@/lib/fahrdienstSeiten";
 
+import feuerwehr from "@/assets/fahrdienst-feuerwehr.webp";
+import abschlepp from "@/assets/fahrdienst-abschlepp.webp";
+import wohnmobil from "@/assets/fahrdienst-wohnmobil.webp";
+import renntransporter from "@/assets/fahrdienst-renntransporter.webp";
+import uewagen from "@/assets/fahrdienst-uewagen.webp";
+import hilfsgueter from "@/assets/fahrdienst-hilfsgueter.webp";
+import mobilkran from "@/assets/fahrdienst-mobilkran.webp";
+import tanksilo from "@/assets/fahrdienst-tanksilo.webp";
+
+const BILDER: Record<string, string> = { feuerwehr, abschlepp, wohnmobil, renntransporter, uewagen, hilfsgueter, mobilkran, tanksilo };
+
 const BASE = "https://www.kraftfahrer-mieten.com";
 const linkClass = "text-primary underline underline-offset-2 hover:no-underline font-medium";
 
@@ -77,14 +88,28 @@ const Inhalt = ({ seite }: { seite: Seite }) => {
         </section>
 
         {seite.abschnitte.map((a, i) => (
-          <section key={a.titel} className={`py-10 px-4 ${i % 2 === 1 ? "bg-muted/50" : ""}`}>
+          <section key={a.titel} id={a.id} className={`py-10 px-4 scroll-mt-20 ${i % 2 === 1 ? "bg-muted/50" : ""}`}>
             <div className="max-w-4xl mx-auto">
               <h2 className="text-2xl md:text-3xl font-bold mb-4">{a.titel}</h2>
+              {a.bild && BILDER[a.bild.name] && (
+                <figure className="mb-6">
+                  <img
+                    src={BILDER[a.bild.name]}
+                    alt={a.bild.alt}
+                    width={1024}
+                    height={683}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-auto rounded-lg border"
+                  />
+                  <figcaption className="text-xs text-muted-foreground mt-2">Symbolbild</figcaption>
+                </figure>
+              )}
               {a.text?.map((p) => (
                 <p key={p} className="text-muted-foreground mb-4 leading-relaxed">{p}</p>
               ))}
               {a.liste && (
-                <ul className="grid sm:grid-cols-2 gap-3">
+                <ul className="grid sm:grid-cols-2 gap-3 mt-2">
                   {a.liste.map((v) => (
                     <li key={v} className="flex items-start gap-2 p-3 border rounded-lg bg-background">
                       <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
