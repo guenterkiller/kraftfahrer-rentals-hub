@@ -3077,7 +3077,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                         >
                           {assignment.status === 'assigned' ? 'Zugewiesen' :
                            assignment.status === 'confirmed' ? 'Admin-Zuteilung bestätigt' : 
-                           assignment.status === 'no_show' ? `No-Show${assignment.no_show_fee_cents ? ` – ${(assignment.no_show_fee_cents / 100).toFixed(0)} €` : ''}` : 
+                           assignment.status === 'no_show' ? 'No-Show' : 
                            assignment.status === 'completed' ? 'Erledigt' : 'Storniert'}
                         </Badge>
                         {(assignment.status === 'assigned' || assignment.status === 'confirmed') && renderBindingBadge(assignment.id)}
@@ -3133,7 +3133,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                         className="flex items-center gap-1 h-10 w-full md:w-auto"
                       >
                         <X className="h-4 w-4" />
-                        No-Show markieren
+                        No-Show-Schadensprüfung
                       </Button>
                       {bindingStatus[assignment.id]?.state !== 'accepted' && (
                         <Button
@@ -3157,9 +3157,16 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                     </div>
                   )}
 
-                  {assignment.status === 'no_show' && assignment.no_show_fee_cents && (
-                    <div className="text-sm text-red-600 font-medium bg-red-50 p-2 rounded">
-                      Schadensersatz: {(assignment.no_show_fee_cents / 100).toFixed(2)} € ({assignment.no_show_tier})
+                  {assignment.status === 'no_show' && (
+                    <div className="flex flex-col md:flex-row md:items-center gap-2 text-sm text-red-600 font-medium bg-red-50 p-2 rounded">
+                      <span>
+                        No-Show-Schadensprüfung: {assignment.no_show_tier === 'schadenspruefung' && assignment.no_show_fee_cents != null
+                          ? `festgelegter Forderungsbetrag ${(assignment.no_show_fee_cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €`
+                          : 'noch nicht dokumentiert'}
+                      </span>
+                      <Button size="sm" variant="outline" onClick={() => handleMarkNoShow(assignment)} className="h-9 w-full md:w-auto">
+                        Schadensprüfung fortschreiben
+                      </Button>
                     </div>
                   )}
 
