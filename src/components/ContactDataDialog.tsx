@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { loadAdminContact, validateAdminContact } from '@/lib/adminContact';
+import { adminContactNamesOk, saveAdminContact } from '@/lib/adminContactSave';
 
 interface ContactDataDialogProps {
   open: boolean;
@@ -77,15 +78,17 @@ export function ContactDataDialog({
     }
   };
 
-  const { postalOk, hasContactWay, canSave } = validateAdminContact({ postal, phone, email });
+  const { postalOk, hasContactWay, canSave: contactOk } = validateAdminContact({ postal, phone, email });
+  const namesOk = adminContactNamesOk({ cName, contact });
+  const canSave = contactOk && namesOk;
   const currentSnapshot = JSON.stringify({ cName, contact, street, house, postal, city, phone, email });
   const hasChanges = currentSnapshot !== loadedSnapshot;
 
   const handleSave = async () => {
     if (!canSave) {
       toast({
-        title: "Kontaktmöglichkeit fehlt",
-        description: "Bitte mindestens Telefon oder E-Mail angeben. Eine eingetragene PLZ muss 5-stellig sein.",
+        title: "Angaben unvollständig",
+        description: "Bitte Firma und Ansprechpartner sowie mindestens Telefon oder E-Mail angeben. Eine eingetragene PLZ muss 5-stellig sein.",
         variant: "destructive"
       });
       return;
@@ -94,19 +97,9 @@ export function ContactDataDialog({
     setIsSaving(true);
     
     try {
-      const { error } = await supabase.rpc('admin_update_job_contact', {
-        _job_id: jobId,
-        _firma_oder_name: cName,
-        _ansprechpartner: contact,
-        _street: street,
-        _house: house,
-        _postal: postal,
-        _city: city,
-        _phone: phone,
-        _email: email,
+      await saveAdminContact({
+        jobId, cName, contact, street, house, postal, city, phone, contactEmail: email,
       });
-      
-      if (error) throw error;
       
       setLastSaved(new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
       toast({
@@ -244,6 +237,12 @@ export function ContactDataDialog({
               </div>
             </div>
             
+            {!namesOk && (
+              <p className="text-sm text-orange-600 mt-2" role="alert">
+                Firma und Ansprechpartner müssen beide eingetragen sein, damit gespeichert werden kann.
+              </p>
+            )}
+
             {!hasContactWay && (
               <p id="contact-warning" className="text-sm text-orange-600 mt-2" role="alert">
                 Mindestens Telefon oder E-Mail muss angegeben werden.
