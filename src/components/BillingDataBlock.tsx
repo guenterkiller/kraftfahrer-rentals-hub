@@ -1,3 +1,6 @@
+import { Button } from "@/components/ui/button";
+import { Edit } from "lucide-react";
+
 interface BillingJob {
   customer_name?: string | null;
   company?: string | null;
@@ -50,7 +53,7 @@ function Field({
   );
 }
 
-export function BillingDataBlock({ job }: { job: BillingJob }) {
+export function BillingDataBlock({ job, onEdit }: { job: BillingJob; onEdit: () => void }) {
   const company = job.company?.trim() || "";
   const contact = job.customer_name?.trim() || "";
   const rawStreet = job.customer_street?.trim() || "";
@@ -101,7 +104,13 @@ export function BillingDataBlock({ job }: { job: BillingJob }) {
 
   return (
     <div className="bg-white p-3 rounded border border-amber-200">
-      <span className="text-base font-bold text-black block mb-3">🧾 Rechnungsdaten</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span className="text-base font-bold text-black">🧾 Rechnungsdaten</span>
+        <Button type="button" size="sm" variant="outline" onClick={onEdit}>
+          <Edit className="h-4 w-4 mr-1" />
+          Kundendaten bearbeiten
+        </Button>
+      </div>
 
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
         <Field label="Rechnungsempfänger" value={recipient} className="sm:col-span-2" />

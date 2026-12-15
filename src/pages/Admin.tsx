@@ -28,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, Download, ChevronDown, ChevronRight, LogOut, FileText, Image, Users, Check, X, Mail, Edit, ChevronUp } from "lucide-react";
+import { Eye, Download, ChevronDown, ChevronRight, LogOut, FileText, Image, Users, Check, X, Mail, ChevronUp } from "lucide-react";
 import { ContactDataDialog } from "@/components/ContactDataDialog";
 import { BillingDataBlock } from "@/components/BillingDataBlock";
 import { DriverLocationBlock } from "@/components/DriverLocationBlock";
@@ -2062,17 +2062,6 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                                         {sendingJobToAll === req.id ? 'Sende...' : (req.sent_at ? 'Erneut senden' : 'Freigeben & Senden')}
                                       </Button>
                                     )}
-                                    {!req.customer_street && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => handleOpenContactDialog(req.id)}
-                                        className="text-orange-600 border-orange-300 hover:bg-orange-50 hover:text-orange-700"
-                                      >
-                                        <Edit className="h-3 w-3 mr-1" />
-                                        Adresse ergänzen
-                                      </Button>
-                                    )}
                                   </div>
                                 );
                               }
@@ -2144,7 +2133,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                         <TableRow key={`${req.id}-exp`}>
                           <TableCell colSpan={7} className="bg-muted/50 p-4 space-y-4">
                             {/* Rechnungsdaten */}
-                            <BillingDataBlock job={req} />
+                            <BillingDataBlock job={req} onEdit={() => handleOpenContactDialog(req.id)} />
                             <CustomerConfirmationEvidence job={req} />
                             {/* Nachricht und Besonderheiten */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2438,17 +2427,6 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                                     <Mail className="h-4 w-4 mr-1" />
                                     {sendingJobToAll === req.id ? 'Sende...' : (req.sent_at ? 'Erneut senden' : 'Freigeben & Senden')}
                                   </Button>
-                                  {!req.customer_street && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => handleOpenContactDialog(req.id)}
-                                      className="flex-1 text-orange-600 border-orange-300 hover:bg-orange-50 hover:text-orange-700 h-11"
-                                    >
-                                      <Edit className="h-4 w-4 mr-1" />
-                                      Adresse
-                                    </Button>
-                                  )}
                                 </div>
                               )}
                             </div>
@@ -2482,7 +2460,7 @@ const [newsletterDialogOpen, setNewsletterDialogOpen] = useState(false);
                           {isExpanded && (
                             <div className="space-y-3">
                               {/* Rechnungsdaten */}
-                              <BillingDataBlock job={req} />
+                              <BillingDataBlock job={req} onEdit={() => handleOpenContactDialog(req.id)} />
                               <CustomerConfirmationEvidence job={req} />
                               {/* Nachricht und Besonderheiten */}
                               {req.nachricht && (

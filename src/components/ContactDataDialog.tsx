@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { loadAdminContact } from '@/lib/adminContact';
+import { loadAdminContact, validateAdminContact } from '@/lib/adminContact';
 
 interface ContactDataDialogProps {
   open: boolean;
@@ -30,6 +30,7 @@ export function ContactDataDialog({
   const [email, setEmail] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<string | null>(null);
+  const [loadedSnapshot, setLoadedSnapshot] = useState("");
   
   const { toast } = useToast();
 
@@ -60,23 +61,31 @@ export function ContactDataDialog({
         setCity(job.customer_city || "");
         setPhone(job.customer_phone || "");
         setEmail(job.customer_email || "");
+        setLoadedSnapshot(JSON.stringify({
+          cName: loaded.company,
+          contact: loaded.contact,
+          street: job.customer_street || "",
+          house: job.customer_house_number || "",
+          postal: job.customer_postal_code || "",
+          city: job.customer_city || "",
+          phone: job.customer_phone || "",
+          email: job.customer_email || "",
+        }));
       }
     } catch (error) {
       console.error('Error loading job data:', error);
     }
   };
 
-  // Validation logic
-  const postalOk = /^\d{5}$/.test(postal);
-  const hasContactWay = (phone?.trim()?.length || 0) > 0 || (email?.trim()?.length || 0) > 0;
-  const addressComplete = street && house && postalOk && city;
-  const allDataComplete = addressComplete && cName && contact && hasContactWay;
+  const { postalOk, hasContactWay, canSave } = validateAdminContact({ postal, phone, email });
+  const currentSnapshot = JSON.stringify({ cName, contact, street, house, postal, city, phone, email });
+  const hasChanges = currentSnapshot !== loadedSnapshot;
 
   const handleSave = async () => {
-    if (!allDataComplete) {
+    if (!canSave) {
       toast({
-        title: "Daten unvollständig",
-        description: "Bitte alle Pflichtfelder ausfüllen: Firma/Name, Ansprechpartner, vollständige Adresse und mindestens Telefon oder E-Mail.",
+        title: "Kontaktmöglichkeit fehlt",
+        description: "Bitte mindestens Telefon oder E-Mail angeben. Eine eingetragene PLZ muss 5-stellig sein.",
         variant: "destructive"
       });
       return;
@@ -124,22 +133,22 @@ export function ContactDataDialog({
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby="contact-dialog-description">
         <DialogHeader>
-          <DialogTitle>Auftraggeber-Daten ergänzen</DialogTitle>
+          <DialogTitle>Auftraggeber-Daten bearbeiten</DialogTitle>
           <p id="contact-dialog-description" className="sr-only">Formular zur Eingabe und Bearbeitung von Auftraggeber-Kontaktdaten</p>
         </DialogHeader>
         
         <div className="space-y-4">
           <div className="p-4 border border-blue-200 bg-blue-50 rounded-lg">
             <div className="flex justify-between items-center mb-3">
-              <h3 className="font-medium text-blue-800">Kontaktdaten (alle Felder erforderlich)</h3>
+              <h3 className="font-medium text-blue-800">Kontaktdaten</h3>
               {lastSaved && (
                 <span className="text-sm text-green-600">Gespeichert • zuletzt um {lastSaved}</span>
               )}
             </div>
             
-            <div className="grid grid-cols-2 gap-3 mb-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
-                <Label htmlFor="cname" className="text-sm">Firma/Name *</Label>
+                <Label htmlFor="cname" className="text-sm">Firma/Name</Label>
                 <Input
                   id="cname"
                   value={cName}
@@ -149,7 +158,7 @@ export function ContactDataDialog({
                 />
               </div>
               <div>
-                <Label htmlFor="contact" className="text-sm">Ansprechpartner *</Label>
+                <Label htmlFor="contact" className="text-sm">Ansprechpartner</Label>
                 <Input
                   id="contact"
                   value={contact}
@@ -160,9 +169,9 @@ export function ContactDataDialog({
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-3 mb-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
-                <Label htmlFor="street" className="text-sm">Straße *</Label>
+                <Label htmlFor="street" className="text-sm">Straße</Label>
                 <Input
                   id="street"
                   value={street}
@@ -172,7 +181,7 @@ export function ContactDataDialog({
                 />
               </div>
               <div>
-                <Label htmlFor="house" className="text-sm">Hausnummer *</Label>
+                <Label htmlFor="house" className="text-sm">Hausnummer</Label>
                 <Input
                   id="house"
                   value={house}
@@ -183,9 +192,9 @@ export function ContactDataDialog({
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-3 mb-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
-                <Label htmlFor="postal" className="text-sm">PLZ *</Label>
+                <Label htmlFor="postal" className="text-sm">PLZ</Label>
                 <Input
                   id="postal"
                   value={postal}
@@ -200,7 +209,7 @@ export function ContactDataDialog({
                 )}
               </div>
               <div>
-                <Label htmlFor="city" className="text-sm">Ort *</Label>
+                <Label htmlFor="city" className="text-sm">Ort</Label>
                 <Input
                   id="city"
                   value={city}
@@ -211,7 +220,7 @@ export function ContactDataDialog({
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="phone" className="text-sm">Telefon</Label>
                 <Input
@@ -241,12 +250,14 @@ export function ContactDataDialog({
               </p>
             )}
             
-            {!allDataComplete && (
-              <p id="incomplete-warning" className="text-sm text-blue-600 mt-2" role="status">
-                Alle markierten Felder (*) müssen ausgefüllt werden. PLZ muss 5-stellig sein.
-              </p>
-            )}
+            <p className="text-sm text-blue-700 mt-3">
+              Mindestens Telefon oder E-Mail ist erforderlich; fehlende übrige Angaben können später ergänzt werden.
+            </p>
           </div>
+
+          <p className="text-sm text-muted-foreground">
+            Änderungen gelten für zukünftige Nachrichten. Bereits gesendete E-Mails, Bestätigungen und Fahrerzuweisungen bleiben unverändert.
+          </p>
 
           <div className="flex gap-2 pt-4">
             <Button onClick={onClose} variant="outline" className="flex-1" aria-label="Abbrechen und Dialog schließen">
@@ -254,7 +265,7 @@ export function ContactDataDialog({
             </Button>
             <Button 
               onClick={handleSave} 
-              disabled={isSaving || !allDataComplete}
+              disabled={isSaving || !canSave || !hasChanges}
               className="flex-1"
               aria-label="Kontaktdaten speichern"
             >
