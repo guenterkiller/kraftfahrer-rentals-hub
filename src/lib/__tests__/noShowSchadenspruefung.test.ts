@@ -14,9 +14,9 @@ const eingabe = (extra: Partial<NoShowEingabe> = {}): NoShowEingabe => ({
 });
 
 describe("No-Show-Schadensprüfung", () => {
-  it("Website und Serverentwurf verwenden dieselbe Rechenregel", () => {
+  it("Website und Serverfunktion verwenden dieselbe Rechenregel", () => {
     const normal = (p: string) => readFileSync(p, "utf8").split("\n").filter((l: string) => !l.startsWith("// Spiegel:")).join("\n");
-    expect(normal("src/lib/noShowSchadenspruefung.ts")).toBe(normal("preview/no-show-schadenspruefung/no-show-schadenspruefung.ts"));
+    expect(normal("src/lib/noShowSchadenspruefung.ts")).toBe(normal("supabase/functions/_shared/no-show-schadenspruefung.ts"));
   });
 
   it("kleiner Auftrag, Totalausfall: höchstens die entgangene Provision des einen Tages (349 € · 20 %)", () => {
@@ -33,7 +33,7 @@ describe("No-Show-Schadensprüfung", () => {
   it("teilweise ersetzt: nur der weggefallene Anteil, belegte Kosten dazu, ersparte Aufwendungen ab, unbelegte Kosten zählen nicht", () => {
     const r = berechneNoShowSchaden(grundlage(772500, 193125), eingabe({
       ersatz: "teilweise", geretteterUmsatzCents: 547500, ersparteAufwendungenCents: 2500,
-      kosten: [{ bezeichnung: "TEST Mehrkosten Ersatzfahrer", betragCents: 12000, belegt: true }, { bezeichnung: "TEST Aufwand", betragCents: 50000, belegt: false }],
+      kosten: [{ bezeichnung: "TEST Mehrkosten Ersatzfahrer", betragCents: 12000, belegt: true, belegQuelle: "TEST Rechnung 4711 vom 15.12.2026" }, { bezeichnung: "TEST Aufwand", betragCents: 50000, belegt: false }],
     }));
     // 2.250,00 € weggefallen · 25 % = 562,50 €; + 120,00 − 25,00 = 657,50 €
     expect([r.weggefallenCents, r.entgangeneProvisionCents, r.belegteKostenCents, r.unbelegteKostenCents, r.schadenCents, r.obergrenzeCents])

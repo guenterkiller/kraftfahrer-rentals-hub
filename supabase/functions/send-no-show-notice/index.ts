@@ -62,6 +62,18 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
+    // Nur nach gespeicherter No-Show-Schadensprüfung und höchstens einmal je Zuweisung; nie von selbst.
+    if (assignmentData.status !== 'no_show' || assignmentData.no_show_tier !== 'schadenspruefung') {
+      return new Response(JSON.stringify({ error: 'Kein gespeicherter No-Show-Vermerk zu dieser Zuweisung; keine Mitteilung versendet' }),
+        { status: 409, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+    }
+    const { data: schonGesendet, error: logError } = await supabase.from('email_log').select('id')
+      .eq('assignment_id', assignment_id).eq('template', 'no_show_notice').eq('status', 'sent').limit(1);
+    if (logError || (schonGesendet?.length ?? 0) > 0) {
+      return new Response(JSON.stringify({ error: logError ? 'Versandprotokoll nicht lesbar; keine Mitteilung versendet' : 'Mitteilung wurde bereits versendet' }),
+        { status: 409, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+    }
+
     const job = assignmentData.job_requests;
     const driver = assignmentData.fahrer_profile;
 
@@ -86,20 +98,7 @@ const handler = async (req: Request): Promise<Response> => {
       return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     };
 
-    // Generate email content with fee calculation
     const subject = `Fahrer nicht erschienen – ${job.einsatzort || 'Ihr Einsatz'} (${formatDate(assignmentData.start_date || job.created_at)})`;
-
-    const feeEur = assignmentData.no_show_fee_cents != null ? (assignmentData.no_show_fee_cents / 100).toFixed(2) : '150.00';
-    const tier = assignmentData.no_show_tier || 'standard';
-
-    const tierLabels: Record<string, string> = {
-      '<6h': 'kurzfristige Absage unter 6 Stunden',
-      '6-24h': 'Absage 6-24 Stunden vorher',
-      '24-48h': 'Absage 24-48 Stunden vorher',
-      '>=48h': 'rechtzeitige Absage über 48 Stunden',
-      'override': 'individuell festgelegt',
-      'standard': 'Standardpauschale'
-    };
 
     const zeitraum = formatAssignmentPeriod(assignmentData.start_date, assignmentData.end_date, assignmentData.times_entered) || job.zeitraum || '';
     const emailHtml = await renderAsync(
@@ -166,12 +165,7 @@ const handler = async (req: Request): Promise<Response> => {
       status: 'sent',
       message_id: emailResponse.data?.id,
       sent_at: new Date().toISOString(),
-      subject,
-      meta: {
-        fee_eur: feeEur,
-        tier: tier,
-        tier_label: tierLabels[tier] || tier
-      }
+      subject
     });
 
     console.log('✅ No-Show notice completed successfully');

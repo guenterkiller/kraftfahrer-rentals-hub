@@ -99,6 +99,9 @@ verify_jwt = false
 [functions.send-no-show-notice]
 verify_jwt = true
 
+[functions.admin-no-show]
+verify_jwt = true
+
 [functions.send-nurture-email]
 verify_jwt = true
 

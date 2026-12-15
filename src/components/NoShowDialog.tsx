@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,8 +31,20 @@ type Vorschau = {
   annahmeAm: string | null;
   vertragsfassung: string | null;
   letztePruefung: { am: string; eingabe: NoShowEingabe } | null;
+  weitereAktiveZuweisungen?: number;
 };
-type KostenZeile = { bezeichnung: string; betrag: string; belegt: boolean };
+type KostenZeile = { bezeichnung: string; betrag: string; belegt: boolean; belegQuelle: string };
+
+/** Ruft eine Serverfunktion auf und liefert bei Fehlern den Status und den Klartext der Serverantwort statt einer Sammelmeldung. */
+async function aufruf(name: string, body: unknown): Promise<{ data: any; status: number; fehler: string | null }> {
+  const { data, error } = await supabase.functions.invoke(name, { body: body as any });
+  if (!error) return { data, status: 200, fehler: null };
+  const antwort = (error as any)?.context;
+  let text: string | null = null;
+  try { text = (await antwort?.json?.())?.error ?? null; } catch { /* keine lesbare Antwort */ }
+  return { data: null, status: typeof antwort?.status === "number" ? antwort.status : 0, fehler: text || "Server nicht erreichbar" };
+}
+const NICHTS_GESPEICHERT = "Es wird kein Betrag angesetzt und nichts gespeichert.";
 
 const euroFeld = (cents: number) => (cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const wahl = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -44,6 +56,7 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({ open, onOpenChange, 
   const [ladeFehler, setLadeFehler] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(false);
   const [speichert, setSpeichert] = useState(false);
+  const laeuft = useRef(false); // sperrt den zweiten Klick sofort, noch bevor die Anzeige umschaltet
   const [verschulden, setVerschulden] = useState<NoShowEingabe["verschulden"]>("ungeklaert");
   const [ersatz, setErsatz] = useState<NoShowEingabe["ersatz"]>("keiner");
   const [gerettet, setGerettet] = useState("");
@@ -64,29 +77,33 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({ open, onOpenChange, 
     setVorschau(null); setLadeFehler(null); setLaedt(true);
     setVerschulden("ungeklaert"); setErsatz("keiner"); setGerettet(""); setKosten([]); setErspart(""); setPauschale(false);
     setForderung("0,00"); setBegruendung(""); setStellungnahme(""); setGruende(""); setPausieren(false); setKundeInformieren(false); setBestaetigt(false);
-    supabase.functions.invoke("admin-no-show", { body: { assignment_id: assignment.id, mode: "vorschau" } })
-      .then(({ data, error }) => {
+    aufruf("admin-no-show", { assignment_id: assignment.id, mode: "vorschau" })
+      .then(({ data, status, fehler }) => {
         if (!aktiv) return;
-        if (error || !data?.grundlage) {
-          setLadeFehler("Schadensprüfung noch nicht freigeschaltet oder Auftragsdaten nicht abrufbar. Es wird kein Betrag angesetzt und nichts gespeichert.");
+        if (fehler || !data?.grundlage) {
+          const grund = status === 503 || status === 404 ? "Die Schadensprüfung ist auf dem Server noch nicht freigeschaltet."
+            : status === 401 || status === 403 ? "Keine Administratorberechtigung oder Sitzung abgelaufen – bitte neu anmelden."
+            : fehler || "Auftragsdaten nicht abrufbar.";
+          setLadeFehler(`${grund} ${NICHTS_GESPEICHERT}`);
           return;
         }
         setVorschau(data as Vorschau);
         const alt = (data as Vorschau).letztePruefung?.eingabe;
         if (alt) {
           setVerschulden(alt.verschulden); setErsatz(alt.ersatz); setGerettet(euroFeld(alt.geretteterUmsatzCents));
-          setKosten(alt.kosten.map((k) => ({ bezeichnung: k.bezeichnung, betrag: euroFeld(k.betragCents), belegt: k.belegt })));
+          setKosten(alt.kosten.map((k) => ({ bezeichnung: k.bezeichnung, betrag: euroFeld(k.betragCents), belegt: k.belegt, belegQuelle: k.belegQuelle ?? "" })));
           setErspart(euroFeld(alt.ersparteAufwendungenCents)); setPauschale(alt.pauschaleVoraussetzungen);
           setForderung(euroFeld(alt.forderungCents)); setStellungnahme(alt.stellungnahmeFahrer); setGruende(alt.besondereGruende);
         }
       })
+      .catch(() => { if (aktiv) setLadeFehler(`Server nicht erreichbar. ${NICHTS_GESPEICHERT}`); })
       .finally(() => { if (aktiv) setLaedt(false); });
     return () => { aktiv = false; };
   }, [open, assignment?.id]);
 
   const eingabe = useMemo<NoShowEingabe | null>(() => {
     const g = euroZuCents(gerettet), e = euroZuCents(erspart), f = euroZuCents(forderung);
-    const k = kosten.map((z) => ({ bezeichnung: z.bezeichnung.trim(), betragCents: euroZuCents(z.betrag), belegt: z.belegt }));
+    const k = kosten.map((z) => ({ bezeichnung: z.bezeichnung.trim(), betragCents: euroZuCents(z.betrag), belegt: z.belegt, belegQuelle: z.belegt ? z.belegQuelle.trim() : "" }));
     if (g === null || e === null || f === null || k.some((z) => z.betragCents === null)) return null;
     return {
       verschulden, ersatz, geretteterUmsatzCents: ersatz === "teilweise" ? g : 0,
@@ -101,29 +118,31 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({ open, onOpenChange, 
   const speicherbar = !!vorschau && !!eingabe && fehler.length === 0 && bestaetigt && !speichert;
 
   const speichern = async () => {
-    if (!speicherbar || !eingabe || !vorschau) return;
+    if (!speicherbar || !eingabe || !vorschau || laeuft.current) return;
+    laeuft.current = true;
     setSpeichert(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-no-show", { body: { assignment_id: assignment.id, mode: "speichern", eingabe } });
-      if (error || !data?.success) {
-        toast({ title: "Nicht gespeichert", description: data?.error || error?.message || "Unbekannter Fehler", variant: "destructive" });
+      const { data, fehler: speicherFehler } = await aufruf("admin-no-show", { assignment_id: assignment.id, mode: "speichern", eingabe });
+      if (speicherFehler || data?.success !== true) {
+        toast({ title: "Nicht gespeichert", description: speicherFehler || data?.error || "Der Server hat das Speichern nicht bestätigt. Es wurde nichts gespeichert.", variant: "destructive" });
         return;
       }
       const folgen: string[] = [];
       if (erstmalig && pausieren && !vorschau.fahrer.is_inactive) {
-        const { error: e } = await supabase.functions.invoke("set-driver-inactive", {
-          body: { driverId: vorschau.fahrer.id, action: "deactivate", reasonCode: "other", reasonText: "No-Show-Schadensprüfung läuft – Vermittlung bis zum Abschluss der Prüfung pausiert", notify: false },
+        const r = await aufruf("set-driver-inactive", {
+          driverId: vorschau.fahrer.id, action: "deactivate", reasonCode: "other", reasonText: "No-Show-Schadensprüfung läuft – Vermittlung bis zum Abschluss der Prüfung pausiert", notify: false,
         });
-        folgen.push(e ? "Pausieren fehlgeschlagen" : "Fahrer für neue Vermittlungen pausiert (ohne E-Mail)");
+        folgen.push(r.fehler || r.data?.success === false ? `Pausieren fehlgeschlagen (${r.fehler || "nicht bestätigt"}) – bitte in der Fahrerverwaltung nachholen.` : "Fahrer für neue Vermittlungen pausiert (ohne E-Mail).");
       }
       if (erstmalig && kundeInformieren) {
-        const { error: e } = await supabase.functions.invoke("send-no-show-notice", { body: { assignment_id: assignment.id } });
-        folgen.push(e ? "Mitteilung an den Auftraggeber fehlgeschlagen" : "Auftraggeber informiert");
+        const r = await aufruf("send-no-show-notice", { assignment_id: assignment.id });
+        folgen.push(r.fehler || r.data?.success !== true ? `Mitteilung an den Auftraggeber NICHT versendet (${r.fehler || "nicht bestätigt"}).` : "Auftraggeber informiert.");
       }
       toast({ title: erstmalig ? "No-Show vermerkt" : "Schadensprüfung fortgeschrieben", description: ["Aktenvermerk gespeichert. Keine Zahlungsaufforderung versendet.", ...folgen].join(" ") });
       onSuccess();
       onOpenChange(false);
     } finally {
+      laeuft.current = false;
       setSpeichert(false);
     }
   };
@@ -152,6 +171,7 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({ open, onOpenChange, 
                 <li>Verbindliche Annahme des Fahrers: {vorschau.annahmeAm ? `gespeichert am ${new Date(vorschau.annahmeAm).toLocaleDateString("de-DE")}` : "nicht gespeichert"}</li>
                 <li>Vermittlungsvertrag bestätigt: {vorschau.vertragsfassung ? `ja (Fassung ${vorschau.vertragsfassung})` : "keine Bestätigung gespeichert"}</li>
                 <li>Bisher vermerkte schuldhafte No-Shows: {vorschau.fahrer.no_show_count}</li>
+                {(vorschau.weitereAktiveZuweisungen ?? 0) > 0 && <li>Der Auftrag hat {vorschau.weitereAktiveZuweisungen} weitere aktive Zuweisung(en). Geprüft und vermerkt wird nur der Anteil dieser Zuweisung; die anderen und der Auftrag bleiben unverändert.</li>}
                 {vorschau.letztePruefung && <li>Letzte Prüfung: {new Date(vorschau.letztePruefung.am).toLocaleString("de-DE")} – wird fortgeschrieben</li>}
               </ul>
             )}
@@ -191,7 +211,7 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({ open, onOpenChange, 
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">Zusätzliche Kosten (nur mit Beleg berücksichtigt)</span>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setKosten((k) => [...k, { bezeichnung: "", betrag: "", belegt: false }])}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setKosten((k) => [...k, { bezeichnung: "", betrag: "", belegt: false, belegQuelle: "" }])}>
                     <Plus className="h-4 w-4" /> Position
                   </Button>
                 </div>
@@ -205,6 +225,10 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({ open, onOpenChange, 
                     <label className="flex items-center gap-2 text-xs">
                       <Checkbox checked={z.belegt} onCheckedChange={(c) => setzeKosten(i, { belegt: c === true })} /> Beleg liegt vor
                     </label>
+                    {z.belegt && (
+                      <Input className="col-span-full" aria-label={`Kostenposition ${i + 1} Fundstelle des Belegs`} value={z.belegQuelle} maxLength={300}
+                        onChange={(e) => setzeKosten(i, { belegQuelle: e.target.value })} placeholder="Fundstelle des Belegs: Rechnungsnr., Datum, Ablageort" />
+                    )}
                   </div>
                 ))}
               </div>

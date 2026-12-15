@@ -1,4 +1,4 @@
-// Spiegel: preview/no-show-schadenspruefung/no-show-schadenspruefung.ts (Gleichheit durch Tests geprüft).
+// Spiegel: supabase/functions/_shared/no-show-schadenspruefung.ts (Gleichheit durch Tests geprüft).
 // No-Show-Schadensprüfung: reine Rechenhilfe und Aktenvermerk für den Administrator.
 // Keine Vertragsstrafe, keine automatische Forderung: Der Forderungsbetrag wird vom Administrator bewusst
 // festgelegt und begründet und darf den dokumentierten Schaden nicht übersteigen.
@@ -18,7 +18,9 @@ export type NoShowGrundlage = {
   provisionCents: number | null;
   fahrerNettoCents: number | null;
 };
-export type NoShowKosten = { bezeichnung: string; betragCents: number; belegt: boolean };
+/** `belegQuelle`: nachprüfbare Fundstelle des Belegs (z. B. Rechnungsnummer, Datum, Ablageort); Pflicht, wenn `belegt`. */
+export type NoShowKosten = { bezeichnung: string; betragCents: number; belegt: boolean; belegQuelle?: string };
+export const NO_SHOW_BELEGQUELLE_MIN = 5;
 export type NoShowEingabe = {
   verschulden: 'ja' | 'nein' | 'ungeklaert';
   ersatz: 'keiner' | 'teilweise' | 'vollstaendig';
@@ -91,6 +93,11 @@ export function berechneNoShowSchaden(g: NoShowGrundlage, e: NoShowEingabe): NoS
   for (const k of e.kosten) {
     if (!betrag(k.betragCents)) { fehler.push('Eine Kostenposition hat keinen gültigen Betrag.'); continue; }
     if (k.betragCents > 0 && String(k.bezeichnung ?? '').trim().length < 3) fehler.push('Jede Kostenposition braucht eine Bezeichnung.');
+    if (k.belegt && k.betragCents > 0 && String(k.belegQuelle ?? '').trim().length < NO_SHOW_BELEGQUELLE_MIN) {
+      fehler.push('Für jede als belegt markierte Kostenposition ist die Fundstelle des Belegs anzugeben (z. B. Rechnungsnummer, Datum, Ablageort).');
+      unbelegt += k.betragCents;
+      continue;
+    }
     if (k.belegt) belegt += k.betragCents; else unbelegt += k.betragCents;
   }
   if (unbelegt > 0) hinweise.push(`Nicht belegte Kosten (${centsZuEuro(unbelegt)}) bleiben unberücksichtigt.`);

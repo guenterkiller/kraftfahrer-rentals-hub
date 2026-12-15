@@ -100,7 +100,7 @@ export const AdminBlockNotice = ({
           1. Dokumentation des Vorfalls im Admin-System vervollständigen<br />
           2. Bei Bedarf Rücksprache mit dem Fahrer<br />
           3. Entsperrung prüfen, sobald die Gründe entfallen sind<br />
-          4. Gegebenenfalls rechtliche Schritte einleiten (z. B. No-Show-Gebühr)
+          4. Gegebenenfalls No-Show-Schadensprüfung im Admin-System dokumentieren
         </Text>
       </Section>
 
